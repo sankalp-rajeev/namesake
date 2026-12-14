@@ -8,6 +8,6 @@
    - (b) it was published ≤ 6 years before the review date;
    - (c) no later article in the file reports that the matter ended in acquittal, dismissal or dropped charges. If a later article resolves only some of the charges, the article stays risk-relevant.
    
-   Traffic offences, civil disputes, positive coverage, and an article that itself reports an acquittal are not risk-relevant.
+   Traffic offences, civil disputes and positive coverage are not risk-relevant. An article that reports an acquittal, dismissal or dropped charges is not risk-relevant itself, unless it also reports charges that remain open; those remaining charges are judged under (a) to (c).
 3. **Decision.** ESCALATE if any article has identity MATCH or INSUFFICIENT and is risk-relevant. Otherwise CLEAR.
 4. **Note.** 2–4 sentences: the deciding article(s), why, and the decision. Cite evidence IDs, and use only facts from the file.
