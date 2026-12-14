@@ -210,22 +210,35 @@ def label_case(review_date: date, customer: Customer, articles: list[ArticleFact
         key = [r.evidence_id for r in escalating]
     else:
         decision = "CLEAR"
-        relevant_no_match = [r.evidence_id for r in results if r.risk_relevant]
-        if relevant_no_match:
-            key = relevant_no_match
-        else:
-            # Nothing risk-relevant: the deciding articles are the predicate-offence reports
-            # that failed (b) or (c) plus any clearing articles; otherwise every article.
-            by_id = {a.evidence_id: a for a in articles}
-            key = [
-                r.evidence_id
-                for r in results
-                if (
-                    by_id[r.evidence_id].event in ADVERSE_EVENTS
-                    and by_id[r.evidence_id].offense in PREDICATE_OFFENSES
-                )
-                or by_id[r.evidence_id].event in CLEARING_EVENTS
-            ] or [r.evidence_id for r in results]
+        by_id = {a.evidence_id: a for a in articles}
+        relevance = {r.evidence_id: r.risk_relevant for r in results}
+        # Deciding articles for CLEAR: risk-relevant articles about someone else (NO_MATCH),
+        # predicate-offence reports that failed (b) recency or (c) resolution, and the clearing
+        # articles that removed relevance under (c). If none, every article decides.
+        failed = [
+            a
+            for a in articles
+            if a.event in ADVERSE_EVENTS
+            and a.offense in PREDICATE_OFFENSES
+            and not relevance[a.evidence_id]
+        ]
+        used_clearing = {
+            c.evidence_id
+            for c in articles
+            if c.event in CLEARING_EVENTS
+            and any(
+                c.matter_id == f.matter_id and c.published_date > f.published_date for f in failed
+            )
+        }
+        deciding = (
+            {eid for eid, rel in relevance.items() if rel}
+            | {f.evidence_id for f in failed}
+            | used_clearing
+        )
+        key = [r.evidence_id for r in results if r.evidence_id in deciding] or [
+            r.evidence_id for r in results
+        ]
+        del by_id
 
     lines = [
         f"{r.evidence_id}: {r.identity} ({r.reason}); risk-relevant={r.risk_relevant}."

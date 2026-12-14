@@ -8,7 +8,14 @@ import pytest
 
 from bench.config import ROOT
 from bench.gen.build import generate
-from bench.run.prompt import PUBLIC_FIELDS, build_prompt, public_view, sop_text
+from bench.run.prompt import (
+    ALERT_FIELDS,
+    CUSTOMER_FIELDS,
+    EVIDENCE_FIELDS,
+    PUBLIC_FIELDS,
+    build_prompt,
+    sop_text,
+)
 
 # Keys that exist only in truth/factors/generator. The truth keys `articles`, `evidence_id`,
 # `identity`, `risk_relevant` and `decision` are also part of the public response contract
@@ -73,16 +80,23 @@ def test_canary_in_private_fields_never_reaches_prompt(cases_300):
         poisoned["factors"] = {k: canary for k in poisoned["factors"]}
         poisoned["generator"]["prose_model"] = canary
         poisoned["some_future_field"] = canary  # allow-list, not deny-list
+        poisoned["customer"]["future_field"] = canary  # ...at every nesting level
+        poisoned["alert"]["expected_outcome"] = canary
+        for e in poisoned["evidence"]:
+            e["subject_check"] = canary
         system, user = build_prompt(poisoned)
         assert canary not in system + user
 
 
-def test_prompt_case_is_exactly_the_public_fields(cases_300):
+def test_prompt_case_keys_are_exactly_the_allow_lists(cases_300):
     for case in cases_300[:20]:
         _, user = build_prompt(case)
         payload = json.loads(user.split("\n", 1)[1])
         assert list(payload) == list(PUBLIC_FIELDS)
-        assert payload == public_view(case)
+        assert list(payload["customer"]) == list(CUSTOMER_FIELDS)
+        assert list(payload["alert"]) == list(ALERT_FIELDS)
+        assert all(list(e) == list(EVIDENCE_FIELDS) for e in payload["evidence"])
+        assert payload["evidence"] == case["evidence"]  # nothing dropped from the evidence
 
 
 def test_prompt_is_identical_across_calls_and_contestants(cases_300):

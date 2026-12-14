@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import json
 import random
-import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
@@ -34,8 +33,6 @@ from bench.ledger import Ledger, estimate_input_tokens, max_output_tokens
 MAX_RETRIES = 4
 BACKOFF_BASE_S = 2.0
 
-_FENCE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL)
-
 
 @dataclass
 class Completion:
@@ -52,11 +49,9 @@ class Completion:
 
 
 def parse_response(text: str, schema: dict) -> tuple[dict | None, str | None]:
-    """Strict JSON + schema check (FR-8). Only a single surrounding ``` fence is tolerated."""
+    """Strict JSON + schema check (FR-8, §5.5 'strict JSON'). Surrounding whitespace is the
+    only thing tolerated; a markdown fence or any prose is a parse error."""
     body = text.strip()
-    m = _FENCE.match(body)
-    if m:
-        body = m.group(1).strip()
     if not body:
         return None, "empty response"
     try:
@@ -130,6 +125,7 @@ class Client:
 
         for attempt in range(MAX_RETRIES + 1):
             res = self.ledger.reserve(spec, est_in, max_out)  # BudgetExceeded propagates
+            t_attempt = time.monotonic()
             try:
                 resp = await asyncio.wait_for(
                     provider.generate(spec, system, user, response_schema, temperature),
@@ -144,7 +140,13 @@ class Client:
             except TransientError as exc:
                 last_error = str(exc)
                 total_cost += self.ledger.record(
-                    res, 0, 0, purpose=purpose, ref=ref, error=last_error
+                    res,
+                    0,
+                    0,
+                    purpose=purpose,
+                    ref=ref,
+                    error=last_error,
+                    charge_reservation=exc.billed,
                 )
             except PermanentError as exc:
                 last_error = str(exc)
@@ -152,8 +154,26 @@ class Client:
                     res, 0, 0, purpose=purpose, ref=ref, error=last_error
                 )
                 break
+            except Exception as exc:
+                # Unmapped failure after the request may have been sent: charge the worst case,
+                # record an error row, and do not crash the whole run.
+                last_error = f"unexpected {type(exc).__name__}: {exc}"
+                total_cost += self.ledger.record(
+                    res, 0, 0, purpose=purpose, ref=ref, error=last_error, charge_reservation=True
+                )
+                break
             except BaseException:
-                self.ledger.release(res)
+                # Cancelled (Ctrl-C, sibling failure) while a request was in flight: the provider
+                # has probably billed it, so charge the reservation before re-raising (FM-5).
+                self.ledger.record(
+                    res,
+                    0,
+                    0,
+                    purpose=purpose,
+                    ref=ref,
+                    error="cancelled in flight",
+                    charge_reservation=True,
+                )
                 raise
             else:
                 total_cost += self.ledger.record(
@@ -168,7 +188,7 @@ class Client:
                     model_version=resp.model_version,
                     input_tokens=resp.input_tokens,
                     output_tokens=resp.output_tokens,
-                    latency_ms=round((time.monotonic() - t0) * 1000),
+                    latency_ms=round((time.monotonic() - t_attempt) * 1000),  # final attempt only
                     cost_usd=round(total_cost, 8),
                     started_at=started_at,
                 )

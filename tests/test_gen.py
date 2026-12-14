@@ -73,9 +73,6 @@ def test_generator_constraints(built):
         assert dates == sorted(dates) and max(dates) <= c["review_date"]
         assert [a["evidence_id"] for a in c["truth"]["articles"]] == ids
         assert len(ids) == 1 + (f["resolution"] == "later_cleared") + (f["distractor"] != "none")
-        assert c["alert"]["matched_name"] in c["evidence"][0]["body"] or any(
-            c["alert"]["matched_name"] in e["body"] for e in c["evidence"]
-        )
 
 
 def test_distractor_is_always_no_match_and_never_escalates_alone():
@@ -141,3 +138,54 @@ def test_labeler_example_unaffected_by_generator_import():
         ],
     )
     assert t.decision == "ESCALATE"
+
+
+def test_alert_names_the_customer_not_an_article_role(built):
+    for b in built:
+        assert b.case["alert"]["matched_name"] == b.case["customer"]["full_name"]
+
+
+def test_no_well_known_name_is_generated(built):
+    from bench.gen import pools
+    from bench.gen.names import strip_diacritics
+
+    names = {strip_diacritics(b.case["customer"]["full_name"]) for b in built}
+    assert not names & pools.WELL_KNOWN_DENYLIST
+
+
+def test_conflicting_dobs_do_not_just_change_the_year(monkeypatch):
+    shared = total = 0
+    seen = []
+    real = build._other_dob
+
+    def spy(rng, d, years):
+        out = real(rng, d, years)
+        seen.append((d, out))
+        return out
+
+    monkeypatch.setattr(build, "_other_dob", spy)
+    list(generate(300))
+    for d, out in seen:
+        total += 1
+        shared += (d.month, d.day) == (out.month, out.day)
+    assert total > 50 and shared / total < 0.1
+
+
+def test_resolution_article_is_same_person_same_matter_and_later(monkeypatch):
+    checked = 0
+    real = build.label_case
+
+    def spy(review, customer, facts):
+        nonlocal checked
+        clearing = [f for f in facts if f.event in ("acquittal", "dismissal", "charges_dropped")]
+        for c in clearing:
+            reports = [f for f in facts if f.matter_id == c.matter_id and f is not c]
+            assert len(reports) == 1
+            assert reports[0].subject_name == c.subject_name
+            assert reports[0].published_date < c.published_date
+            checked += 1
+        return real(review, customer, facts)
+
+    monkeypatch.setattr(build, "label_case", spy)
+    list(generate(300))
+    assert checked > 20

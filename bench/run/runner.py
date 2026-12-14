@@ -9,7 +9,9 @@ already written stay.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,19 +19,38 @@ from pathlib import Path
 from bench.client import Client
 from bench.ledger import BudgetExceeded
 from bench.run.prompt import PROMPT_VERSION, build_prompt
-from bench.schema import RESPONSE_SCHEMA
+from bench.schema import RESPONSE_SCHEMA, validate_case
 
 
 def result_key(row: dict) -> tuple:
     return (row["case_id"], row["model_key"], row["run_idx"], row["prompt_version"])
 
 
+def repair_tail(path: Path) -> bool:
+    """Drop a final line cut off by a crash mid-append (no trailing newline). True if repaired."""
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    data = path.read_bytes()
+    if data.endswith(b"\n"):
+        return False
+    cut = data.rfind(b"\n") + 1
+    path.write_bytes(data[:cut])
+    return True
+
+
 def load_rows(path: Path) -> list[dict]:
+    """Rows of a results file. A truncated final line (crash mid-append) is ignored."""
     if not path.exists():
         return []
-    return [
-        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
-    ]
+    text = path.read_text(encoding="utf-8")
+    lines = text.split("\n")
+    complete, tail = lines[:-1], lines[-1]
+    rows = [json.loads(line) for line in complete if line.strip()]
+    if tail.strip():
+        # A partial last line is skipped; repair_tail() removes it before the next append.
+        with contextlib.suppress(json.JSONDecodeError):
+            rows.append(json.loads(tail))
+    return rows
 
 
 @dataclass
@@ -57,10 +78,23 @@ async def run_all(
     log: Callable[[str], None] = print,
 ) -> RunSummary:
     out_dir.mkdir(parents=True, exist_ok=True)
+    model_keys = list(dict.fromkeys(model_keys))  # a repeated key must not double-call
+    ids = [c["case_id"] for c in cases]
+    if len(set(ids)) != len(ids):
+        raise ValueError("duplicate case_id in the cases file")
+    for case in cases:
+        validate_case(case)
     summary = RunSummary()
     done: set[tuple] = set()
     for mk in model_keys:
-        for row in load_rows(out_dir / f"{mk}.jsonl"):
+        path = out_dir / f"{mk}.jsonl"
+        if repair_tail(path):
+            log(f"repaired a truncated last line in {path}")
+        for row in load_rows(path):
+            if not client.fake and str(row.get("model_version") or "").startswith("fake:"):
+                raise ValueError(
+                    f"{path} contains fake-mode rows; refusing to resume a paid run into it"
+                )
             done.add(result_key(row))
 
     jobs: list[tuple[int, dict, str]] = []
@@ -125,6 +159,7 @@ async def run_all(
             }
             files[mk].write(json.dumps(row, ensure_ascii=False) + "\n")
             files[mk].flush()
+            os.fsync(files[mk].fileno())
             done.add(key)
             summary.written += 1
             summary.by_model[mk] = summary.by_model.get(mk, 0) + 1

@@ -325,3 +325,55 @@ def test_labeler_is_deterministic_and_does_not_mutate():
     snapshot = [replace(a) for a in arts]
     assert label_case(REVIEW, CUST, arts) == label_case(REVIEW, CUST, arts)
     assert arts == snapshot
+
+
+# ---------------------------------------------------------------- review follow-ups (S-1 verify)
+
+
+def test_dob_two_years_apart_is_no_match():
+    assert ident(art(age=None, dob=date(1972, 3, 11))) == "NO_MATCH"  # ages differ by exactly 2
+
+
+def test_surname_variants_and_letter_folding():
+    assert name_relation("Jürgen Müller", "Juergen Mueller") == "variant"
+    assert name_relation("Jürgen Müller", "J. Mueller") == "partial"
+    assert name_relation("Łukasz Nowak", "Lukasz Nowak") == "exact"
+    assert name_relation("Łukasz Nowak", "L. Nowak") == "partial"
+
+
+def test_clear_key_evidence_skips_a_non_predicate_dismissal():
+    lawsuit = art(event="lawsuit", offense="civil_dispute")
+    dismissal = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="dismissal",
+        offense="civil_dispute",
+    )
+    t = label_case(REVIEW, CUST, [lawsuit, dismissal])
+    assert t.decision == "CLEAR" and t.key_evidence == ("E1", "E2")  # nothing decides: all
+    stale = art(published_date=date(2019, 1, 1), age=44)
+    distractor = art(evidence_id="E2", residence_country="Spain")
+    t = label_case(REVIEW, CUST, [stale, distractor])
+    assert t.decision == "CLEAR" and t.key_evidence == ("E1", "E2")  # stale report + stranger
+
+
+def test_clear_key_evidence_names_the_clearing_article_only_when_it_clears():
+    charge = art()
+    other_matter = art(
+        evidence_id="E2", published_date=date(2025, 1, 1), event="acquittal", matter_id="M9"
+    )
+    t = label_case(REVIEW, CUST, [charge, other_matter])
+    assert t.decision == "ESCALATE"
+    traffic = art(offense="traffic")
+    dropped = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="charges_dropped",
+        offense="traffic",
+    )
+    fraud_dropped = [
+        art(),
+        art(evidence_id="E2", published_date=date(2025, 1, 1), event="charges_dropped"),
+    ]
+    assert label_case(REVIEW, CUST, fraud_dropped).key_evidence == ("E1", "E2")
+    assert label_case(REVIEW, CUST, [traffic, dropped]).key_evidence == ("E1", "E2")

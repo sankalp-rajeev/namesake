@@ -34,7 +34,7 @@ REGIONS: tuple[Region, ...] = (
         "Latvia",
         ("Riga", "Daugavpils", "Liepaja"),
         ("Aleksandr", "Sergei", "Natalia", "Yuri", "Ekaterina"),
-        ("Kuznetsov", "Ivanov", "Bondarenko"),
+        ("Kuznetsov", "Sokolov", "Bondarenko"),
         ("Volkonin", "Yarvenko", "Draganenko"),
     ),
     Region(
@@ -50,7 +50,7 @@ REGIONS: tuple[Region, ...] = (
         "Jordan",
         ("Amman", "Irbid", "Zarqa"),
         ("Mohammed", "Yusuf", "Layla", "Hussein", "Fatima"),
-        ("Haddad", "Mansour", "Hassan"),
+        ("Haddad", "Darwish", "Hassan"),
         ("Qudrani", "Bensaadi", "Tamirah"),
     ),
     Region(
@@ -58,7 +58,7 @@ REGIONS: tuple[Region, ...] = (
         "Pakistan",
         ("Lahore", "Karachi", "Faisalabad"),
         ("Mohammed", "Ahmed", "Ayesha", "Imran", "Fatima"),
-        ("Chaudhry", "Khan", "Malik"),
+        ("Chaudhry", "Akhtar", "Malik"),
         ("Sarwarzai", "Qureshani", "Dildarani"),
     ),
     Region(
@@ -74,7 +74,7 @@ REGIONS: tuple[Region, ...] = (
         "Ireland",
         ("Cork", "Galway", "Limerick"),
         ("Seán", "Siobhán", "Ciarán", "Niamh", "Viktor"),
-        ("Murphy", "Kelly", "Byrne"),
+        ("Murphy", "Brennan", "Byrne"),
         ("Ashgrove", "Kinnevane", "Dorrigan"),
     ),
     Region(
@@ -85,6 +85,22 @@ REGIONS: tuple[Region, ...] = (
         ("Müller", "Schröder", "Becker"),
         ("Falkenrath", "Wendelborn", "Ostermeyer"),
     ),
+)
+
+# Composite names that would belong to a well-known real person; never generated (D-3, FM-9).
+# S-2 adds the OFAC SDN check on top of this.
+WELL_KNOWN_DENYLIST: frozenset[str] = frozenset(
+    {
+        "Imran Khan",
+        "Sergei Ivanov",
+        "Sean Kelly",
+        "Mohamed Mansour",
+        "Mohammed Mansour",
+        "Yuri Ivanov",
+        "Ahmed Hassan",
+        "Mohammed Hassan",
+        "Jose Silva",
+    }
 )
 
 OCCUPATIONS: tuple[str, ...] = (

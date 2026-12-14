@@ -134,6 +134,9 @@ class Ledger:
         if not res.open:
             raise RuntimeError("reservation already closed")
         cost = res.amount if charge_reservation else cost_usd(res.spec, input_tokens, output_tokens)
+        # Should be impossible (the request limit equals the reservation); if it happens the
+        # row is flagged and the bucket total still includes it, so later reserves refuse.
+        over = cost > res.amount + 1e-12
         self.release(res)
         self._spent[res.spec.bucket] = self._spent.get(res.spec.bucket, 0.0) + cost
         row = {
@@ -147,6 +150,7 @@ class Ledger:
             "output_tokens": output_tokens,
             "cost_usd": round(cost, 8),
             "estimated": charge_reservation,
+            "over_reservation": over,
             "error": error,
         }
         self._fh.write(json.dumps(row) + "\n")

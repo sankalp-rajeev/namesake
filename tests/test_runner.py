@@ -90,3 +90,47 @@ def test_result_files_are_jsonl_per_model(tmp_path):
     for mk in ("a", "b"):
         lines = (tmp_path / "res" / f"{mk}.jsonl").read_text().splitlines()
         assert len(lines) == 2 and all(json.loads(x)["model_key"] == mk for x in lines)
+
+
+def test_repeated_model_key_does_not_double_call(tmp_path):
+    cases = [b.case for b in generate(3)]
+    with Ledger(tmp_path / "l.jsonl", {"google": 1.0}) as led:
+        provider = FakeProvider()
+        client = Client(SPECS, led, fake=True, providers={"fake": provider})
+        summary = asyncio.run(
+            run_all(cases, ["a", "a", "b"], 1, client, tmp_path / "res", log=lambda m: None)
+        )
+    assert summary.written == 6 and len(provider.calls) == 6
+
+
+def test_duplicate_case_ids_are_rejected(tmp_path):
+    import pytest
+
+    cases = [b.case for b in generate(2)]
+    cases[1]["case_id"] = cases[0]["case_id"]
+    with pytest.raises(ValueError, match="duplicate case_id"):
+        go(tmp_path, cases, runs=1)
+
+
+def test_truncated_last_line_is_repaired_on_resume(tmp_path):
+    cases = [b.case for b in generate(3)]
+    go(tmp_path, cases, runs=1)
+    path = tmp_path / "res" / "a.jsonl"
+    data = path.read_bytes()
+    path.write_bytes(data[: len(data) - 40])  # crash mid-append of the last row
+    assert len(load_rows(path)) == 2
+    second = go(tmp_path, cases, runs=1)
+    assert second.written == 1
+    keys = [result_key(r) for r in all_rows(tmp_path)]
+    assert len(keys) == len(set(keys)) == 6
+
+
+def test_paid_run_refuses_a_directory_with_fake_rows(tmp_path):
+    import pytest
+
+    cases = [b.case for b in generate(2)]
+    go(tmp_path, cases, runs=1)  # fake rows (model_version "fake:...")
+    with Ledger(tmp_path / "l.jsonl", {"google": 1.0}) as led:
+        client = Client(SPECS, led, fake=False, providers={"fake": FakeProvider()})
+        with pytest.raises(ValueError, match="fake-mode rows"):
+            asyncio.run(run_all(cases, ["a", "b"], 2, client, tmp_path / "res", log=lambda m: None))

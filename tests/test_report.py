@@ -29,22 +29,17 @@ def test_d9_rule(accs, outcome):
 
 
 def _write(tmp_path):
-    cases = [
-        {
-            "case_id": "FCB-0001",
-            "truth": {
-                "decision": "ESCALATE",
-                "articles": [{"evidence_id": "E1", "identity": "MATCH", "risk_relevant": True}],
-            },
-        },
-        {
-            "case_id": "FCB-0002",
-            "truth": {
-                "decision": "CLEAR",
-                "articles": [{"evidence_id": "E1", "identity": "NO_MATCH", "risk_relevant": True}],
-            },
-        },
-    ]
+    from bench.gen.build import generate
+
+    cases = [b.case for b in generate(2)]  # real cases; truth overridden to a known answer
+    cases[0]["truth"] = {
+        "decision": "ESCALATE",
+        "articles": [{"evidence_id": "E1", "identity": "MATCH", "risk_relevant": True}],
+    }
+    cases[1]["truth"] = {
+        "decision": "CLEAR",
+        "articles": [{"evidence_id": "E1", "identity": "NO_MATCH", "risk_relevant": True}],
+    }
     (tmp_path / "cases.jsonl").write_text("".join(json.dumps(c) + "\n" for c in cases))
     res = tmp_path / "res"
     res.mkdir()
@@ -98,3 +93,39 @@ def test_report_numbers_and_determinism(tmp_path):
     assert (
         "| google | S-3 contestant m (1,500 calls) | $30.00 | $45.00 |" in a
     )  # mean $0.02, max $0.03
+
+
+def test_missing_rows_count_as_wrong_and_flag_incomplete(tmp_path):
+    cases, res = _write(tmp_path)
+    lines = (res / "m.jsonl").read_text().splitlines()
+    (res / "m.jsonl").write_text(lines[0] + "\n")  # only FCB-0001 has a row
+    models = {"m": ModelSpec("m", "fake", "m-id", 1.0, 2.0, "google")}
+    a = render(cases, res, models, Budget({"google": 22.0}, tmp_path / "l.jsonl"), ["m"])
+    assert "INCOMPLETE" in a and "| m | `m-id` (v1) | 2 | 50.0%" in a
+
+
+def test_other_runs_and_prompt_versions_are_excluded(tmp_path):
+    cases, res = _write(tmp_path)
+    rows = [json.loads(x) for x in (res / "m.jsonl").read_text().splitlines()]
+    extra = [
+        dict(rows[1], run_idx=1, parsed=rows[0]["parsed"]),
+        dict(rows[1], prompt_version="p0", parsed=rows[0]["parsed"]),
+    ]
+    (res / "m.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows + extra))
+    models = {"m": ModelSpec("m", "fake", "m-id", 1.0, 2.0, "google")}
+    a = render(cases, res, models, Budget({"google": 22.0}, tmp_path / "l.jsonl"), ["m"])
+    assert "| m | `m-id` (v1) | 2 | 50.0%" in a and "| 0 | 2 |" in a  # 0 missing, 2 excluded
+
+
+def test_d9_with_a_missing_model_is_incomplete():
+    assert d9_outcome({"x": math.nan, "a": 0.99, "b": 0.2})[0] == "incomplete"
+
+
+def test_projection_uses_usable_budget_and_ledger_baseline(tmp_path):
+    cases, res = _write(tmp_path)
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text(json.dumps({"bucket": "google", "cost_usd": 5.0}) + "\n")
+    models = {"m": ModelSpec("m", "fake", "m-id", 1.0, 2.0, "google", max_output_tokens=1000)}
+    a = render(cases, res, models, Budget({"google": 22.0}, ledger), ["m"])
+    assert "Spent to date (ledger) | $5.00" in a
+    assert "Usable budget: cap $22.00 − 8 × max reservation" in a

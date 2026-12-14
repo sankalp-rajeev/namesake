@@ -67,6 +67,12 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"refusing: no configured price for {unpriced} (NFR-1)", file=sys.stderr)
             return 2
     ledger_path = ROOT / ".fake" / "ledger.jsonl" if fake else budget.ledger_path
+    if fake and args.out_dir and not Path(args.out_dir).resolve().is_relative_to(ROOT / ".fake"):
+        print(
+            "fake runs write only under .fake/ (so fake rows never mix with real results)",
+            file=sys.stderr,
+        )
+        return 2
     out_dir = Path(args.out_dir) if args.out_dir else (ROOT / ".fake" / "results" if fake else None)
     if out_dir is None:
         print("--out-dir is required for paid runs", file=sys.stderr)
@@ -101,7 +107,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     limit=args.limit,
                 )
             )
-        except UnpricedModel as exc:
+        except (UnpricedModel, ValueError) as exc:
             print(f"refusing: {exc}", file=sys.stderr)
             return 2
         after = ledger.totals()
@@ -152,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.choices["run"]
     r.add_argument("--cases", required=True)
     r.add_argument("--models", default=default_models)
-    r.add_argument("--runs", type=int, default=5)
+    r.add_argument("--runs", type=int, required=True, help="runs per case (S-1: 1, S-3: 5)")
     r.add_argument("--out-dir")
     r.add_argument("--concurrency", type=int, default=8, help="per provider (NFR-2)")
     r.add_argument("--limit", type=int, help="at most this many new calls (smoke tests)")

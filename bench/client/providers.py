@@ -17,7 +17,15 @@ TIMEOUT_S = 120  # FR-6
 
 
 class TransientError(Exception):
-    """Retryable: 408/429/5xx, connection problems, provider-side timeouts."""
+    """Retryable: 408/429/5xx, connection problems, provider-side timeouts.
+
+    ``billed=True`` means the provider may have charged for the attempt (e.g. a 200 response
+    whose body could not be read), so the client charges the full reservation.
+    """
+
+    def __init__(self, message: str, *, billed: bool = False):
+        super().__init__(message)
+        self.billed = billed
 
 
 class PermanentError(Exception):
@@ -36,6 +44,23 @@ class Provider(Protocol):
     async def generate(
         self, spec: ModelSpec, system: str, user: str, schema: dict, temperature: float | None
     ) -> ProviderResponse: ...
+
+
+def _http_transport_errors() -> tuple[type[BaseException], ...]:
+    """Transport-level error bases of whichever HTTP stacks google-genai may use."""
+    import importlib
+
+    found: list[type[BaseException]] = []
+    for module, attr in (
+        ("httpx2", "TransportError"),
+        ("httpx", "TransportError"),
+        ("aiohttp", "ClientError"),
+    ):
+        try:
+            found.append(getattr(importlib.import_module(module), attr))
+        except (ImportError, AttributeError):
+            continue
+    return tuple(found)
 
 
 def _retryable_status(code: int | None) -> bool:
@@ -62,29 +87,35 @@ class VertexProvider:
         )
 
     async def generate(self, spec, system, user, schema, temperature):
+        import google.auth.exceptions as gauth
         from google.genai import errors
+
+        from bench.ledger import max_output_tokens
 
         cfg = self._types.GenerateContentConfig(
             system_instruction=system,
             response_mime_type="application/json",
             response_json_schema=schema,
             temperature=temperature,
-            max_output_tokens=spec.max_output_tokens,
+            # Always send the limit the ledger reserved against, and never let the SDK chain
+            # continuation requests past it (each hop is billed): NFR-1, FM-5.
+            max_output_tokens=max_output_tokens(spec),
+            automatic_continuation=False,
         )
         try:
             resp = await self._client.aio.models.generate_content(
                 model=spec.model_id, contents=user, config=cfg
             )
+        except errors.UnknownApiResponseError as exc:  # 200 with an unreadable body: billed
+            raise TransientError(f"vertex unreadable response: {exc}", billed=True) from exc
         except errors.APIError as exc:
             if _retryable_status(getattr(exc, "code", None)):
                 raise TransientError(f"vertex {exc.code}: {exc.message}") from exc
             raise PermanentError(f"vertex {getattr(exc, 'code', '?')}: {exc}") from exc
-        except (TimeoutError, OSError) as exc:
+        except (gauth.RefreshError, gauth.DefaultCredentialsError) as exc:
+            raise PermanentError(f"vertex auth: {exc}") from exc
+        except (*_http_transport_errors(), gauth.TransportError, TimeoutError, OSError) as exc:
             raise TransientError(f"vertex transport: {exc!r}") from exc
-        except Exception as exc:  # httpx errors and friends
-            if "Timeout" in type(exc).__name__ or "Connect" in type(exc).__name__:
-                raise TransientError(f"vertex transport: {exc!r}") from exc
-            raise
         um = resp.usage_metadata
         in_tok = (um.prompt_token_count or 0) if um else 0
         out_tok = ((um.candidates_token_count or 0) + (um.thoughts_token_count or 0)) if um else 0
@@ -116,8 +147,9 @@ class DeepSeekProvider:
         kwargs: dict = {}
         if temperature is not None:
             kwargs["temperature"] = temperature
-        if spec.max_output_tokens is not None:
-            kwargs["max_tokens"] = spec.max_output_tokens
+        from bench.ledger import max_output_tokens
+
+        kwargs["max_tokens"] = max_output_tokens(spec)  # the limit the ledger reserved against
         try:
             resp = await self._client.chat.completions.create(
                 model=spec.model_id,

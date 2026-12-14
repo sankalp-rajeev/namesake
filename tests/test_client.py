@@ -100,7 +100,7 @@ def test_garbage_output_is_a_parse_error_not_an_error(tmp_path):
         ('{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x"}', True),
         (
             '```json\n{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x"}\n```',
-            True,
+            False,  # strict JSON: a markdown fence is a parse error (FR-8)
         ),
         ('{"articles": [], "decision": "MAYBE", "cited_evidence": [], "case_note": "x"}', False),
         ('{"articles": [], "decision": "CLEAR", "cited_evidence": []}', False),
@@ -115,3 +115,98 @@ def test_garbage_output_is_a_parse_error_not_an_error(tmp_path):
 def test_parse_response(text, ok):
     parsed, err = parse_response(text, RESPONSE_SCHEMA)
     assert (parsed is not None) == ok and (err is None) == ok
+
+
+class _Boom:
+    def __init__(self, exc):
+        self.exc = exc
+
+    async def generate(self, *a):
+        raise self.exc
+
+
+def _client_with(tmp_path, provider):
+    led = Ledger(tmp_path / "l.jsonl", {"google": 10.0})
+
+    async def nosleep(s):
+        return None
+
+    return Client({"m": SPEC}, led, fake=True, providers={"fake": provider}, sleep=nosleep), led
+
+
+def test_unexpected_exception_is_charged_and_becomes_an_error_row(tmp_path):
+    client, led = _client_with(tmp_path, _Boom(RuntimeError("weird")))
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    spent = led.spent("google")
+    led.close()
+    assert comp.error.startswith("unexpected RuntimeError") and spent > 0
+
+
+def test_billed_transient_error_is_charged_at_reservation(tmp_path):
+    from bench.client.providers import TransientError
+
+    client, led = _client_with(tmp_path, _Boom(TransientError("unreadable 200", billed=True)))
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    rows = (tmp_path / "l.jsonl").read_text().splitlines()
+    led.close()
+    assert comp.error and len(rows) == MAX_RETRIES + 1
+    assert all('"estimated": true' in r for r in rows)
+
+
+def test_cancellation_in_flight_charges_the_reservation(tmp_path):
+    client, led = _client_with(tmp_path, FakeProvider({"m": ["hang"]}, hang_s=10))
+
+    async def go():
+        task = asyncio.create_task(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(go())
+    spent, reserved = led.spent("google"), led.reserved("google")
+    rows = (tmp_path / "l.jsonl").read_text().splitlines()
+    led.close()
+    assert spent > 0 and reserved == 0 and "cancelled in flight" in rows[0]
+
+
+def test_vertex_sends_reserved_limit_and_disables_continuation():
+    from google.genai import types
+
+    from bench.client.providers import VertexProvider
+
+    captured = {}
+
+    class Models:
+        async def generate_content(self, model, contents, config):
+            captured["config"] = config
+            raise RuntimeError("stop")
+
+    vp = object.__new__(VertexProvider)
+    vp._types = types
+    vp._client = type("C", (), {"aio": type("A", (), {"models": Models()})()})()
+    spec = ModelSpec("g", "vertex", "gemini-x", 1.0, 1.0, "google")  # no max_output_tokens set
+    with pytest.raises(RuntimeError):
+        run(vp.generate(spec, "s", "u", RESPONSE_SCHEMA, None))
+    cfg = captured["config"]
+    assert cfg.automatic_continuation is False
+    assert cfg.max_output_tokens == 65_536  # the ledger's provider default, never unbounded
+
+
+@pytest.mark.parametrize("exc_name", ["ReadError", "RemoteProtocolError", "WriteError"])
+def test_vertex_maps_transport_errors_to_transient(exc_name):
+    httpx2 = pytest.importorskip("httpx2")
+    from google.genai import types
+
+    from bench.client.providers import TransientError, VertexProvider
+
+    class Models:
+        async def generate_content(self, model, contents, config):
+            raise getattr(httpx2, exc_name)("boom")
+
+    vp = object.__new__(VertexProvider)
+    vp._types = types
+    vp._client = type("C", (), {"aio": type("A", (), {"models": Models()})()})()
+    spec = ModelSpec("g", "vertex", "gemini-x", 1.0, 1.0, "google", max_output_tokens=10)
+    with pytest.raises(TransientError):
+        run(vp.generate(spec, "s", "u", RESPONSE_SCHEMA, None))

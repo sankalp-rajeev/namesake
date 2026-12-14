@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from bench.gen import pools, prose
 from bench.gen.label import ArticleFacts, Customer, Truth, age_on, label_case, years_before
-from bench.gen.names import VARIANT_GROUPS, strip_diacritics, tokens
+from bench.gen.names import VARIANT_GROUPS, name_relation, strip_diacritics, tokens
 from bench.schema import validate_case
 
 GENERATOR_VERSION = "gen-0.1.0"
@@ -64,6 +64,10 @@ def expected_decision(f: dict[str, str]) -> str:
     ):
         return "ESCALATE"
     return "CLEAR"
+
+
+def primary_matter(drafts) -> str | None:
+    return next(d.matter_id for d in drafts if d.role == "primary")
 
 
 def _valid(f: dict[str, str]) -> bool:
@@ -128,7 +132,12 @@ def _has_variant(name: str) -> bool:
 
 def _pick_customer_name(rng: random.Random, region: pools.Region, f: dict[str, str]) -> str:
     surnames = region.common_surnames if f["name_commonness"] == "common" else region.rare_surnames
-    combos = [f"{g} {s}" for g in region.given for s in surnames]
+    combos = [
+        f"{g} {s}"
+        for g in region.given
+        for s in surnames
+        if strip_diacritics(f"{g} {s}") not in pools.WELL_KNOWN_DENYLIST
+    ]
     if f["name_form"] == "transliteration":
         combos = [c for c in combos if _has_variant(c)]
     return rng.choice(combos)
@@ -153,6 +162,12 @@ def _days(rng: random.Random, lo: int, hi: int) -> timedelta:
 
 def _shift_years(d: date, years: int) -> date:
     return d.replace(year=d.year + years)  # generator never uses 29 Feb DOBs
+
+
+def _other_dob(rng: random.Random, d: date, years: int) -> date:
+    """A different person's DOB: year moved by ``years`` and an independent day and month, so
+    a conflicting DOB is not just the customer's DOB with the year changed."""
+    return date(d.year + years, rng.randint(1, 12), rng.randint(1, 28))
 
 
 # ------------------------------------------------------------------------ identifiers
@@ -263,9 +278,10 @@ def build_case(index: int, factors: dict[str, str], rng: random.Random, seed: in
         if rng.random() < 0.2:  # within the SOP's 1-year tolerance
             subject.dob = _shift_years(me.dob, rng.choice((-1, 1)))
     elif cond == "dob_conflict":
-        subject.dob = _shift_years(me.dob, rng.choice((-1, 1)) * rng.randint(2, 20))
+        # >= 3 years apart with an independent day/month: completed-year ages differ by >= 2.
+        subject.dob = _other_dob(rng, me.dob, rng.choice((-1, 1)) * rng.randint(3, 20))
         if age_on(subject.dob, primary_date) < 18:
-            subject.dob = _shift_years(me.dob, -rng.randint(2, 20))
+            subject.dob = _other_dob(rng, me.dob, -rng.randint(3, 20))
         want_country = rng.random() < 0.7
     elif cond == "country_conflict":
         other = rng.choice(
@@ -347,13 +363,13 @@ def build_case(index: int, factors: dict[str, str], rng: random.Random, seed: in
     if factors["distractor"] == "same_name_other_person":
         d_date = review - _days(rng, 20, 5 * 365)
         other_person = Person(
-            _shift_years(me.dob, rng.choice((-1, 1)) * rng.randint(6, 25)),
+            _other_dob(rng, me.dob, rng.choice((-1, 1)) * rng.randint(6, 25)),
             me.demonym,
             me.country,
             me.city,
         )
         if age_on(other_person.dob, d_date) < 18:
-            other_person.dob = _shift_years(me.dob, -rng.randint(6, 25))
+            other_person.dob = _other_dob(rng, me.dob, -rng.randint(6, 25))
         how = rng.choice(("age", "country", "both"))
         if how in ("country", "both"):
             other = rng.choice(
@@ -399,10 +415,19 @@ def build_case(index: int, factors: dict[str, str], rng: random.Random, seed: in
             f"labeler says {truth.decision}"
         )
 
-    primary = by_role["primary"]
-    match_lo, match_hi = {"exact": (92, 100), "transliteration": (78, 94), "partial": (60, 82)}[
-        factors["name_form"]
-    ]
+    res = by_role.get("resolution")
+    if res is not None and not (
+        res.matter_id == primary_matter(drafts)
+        and res.name == by_role["primary"].name
+        and res.published > by_role["primary"].published
+    ):
+        raise AssertionError(f"case {index}: resolution is not same person+matter, later")
+
+    # The alert quotes the customer's own name (what screening matched on). Its score reflects
+    # the closest name form in the file, so neither field singles out any article's role.
+    rank = {"exact": 3, "variant": 2, "partial": 1}
+    best = max((name_relation(name, d.name) for d in drafts), key=lambda r: rank[r])
+    match_lo, match_hi = {"exact": (92, 100), "variant": (78, 94), "partial": (60, 82)}[best]
     case = {
         "case_id": f"FCB-{index:04d}",
         "version": "v1",
@@ -419,7 +444,7 @@ def build_case(index: int, factors: dict[str, str], rng: random.Random, seed: in
         "alert": {
             "alert_id": f"ALR-{rng.randint(100000, 999999)}",
             "alert_type": "ADVERSE_MEDIA",
-            "matched_name": primary.name,
+            "matched_name": name,
             "match_score": rng.randint(match_lo, match_hi),
         },
         "evidence": [prose.render(d, rng) for d in drafts],

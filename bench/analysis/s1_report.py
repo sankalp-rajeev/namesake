@@ -14,12 +14,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bench.config import Budget, ModelSpec
+from bench.ledger import estimate_input_tokens, max_output_tokens
+from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.run.runner import load_rows
 
 FULL_RUNS, FULL_CASES = 5, 300  # PRD FR-2
 GRADER_KEY, CROSS_GRADER_KEY = "gemini_pro", "deepseek_flash"  # D-7
 GRADED_NOTES, CROSS_GRADED_NOTES = 900, 60  # FR-3
-PROSE_ARTICLES_EST = 600  # S-2: ~2 articles per case x 300 cases (one attempt each)
+PROSE_ARTICLES_EST = 600  # S-2: ~2 articles per case x 300 cases
+PROSE_ATTEMPTS_EST, PROSE_ATTEMPTS_MAX = 1.5, 4  # FR-9: up to 3 retries per article
+CONCURRENCY = 8  # NFR-2, per provider: in-flight reservations the ledger must hold
 
 
 def wilson(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
@@ -72,16 +76,30 @@ class ModelStats:
     costs: list[float]
     latencies: list[int]
     versions: list[str]
+    missing: int = 0
+    excluded: int = 0
 
 
 def model_stats(key: str, rows: list[dict], truth: dict[str, dict]) -> ModelStats:
+    """Run 0 at the current prompt version only; a case with no row counts as wrong."""
     st = ModelStats(key, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], [], [], [], [])
-    for r in sorted(rows, key=lambda r: (r["case_id"], r["run_idx"])):
-        t = truth[r["case_id"]]
+    by_case: dict[str, dict] = {}
+    for r in rows:
+        if r["run_idx"] != 0 or r["prompt_version"] != PROMPT_VERSION or r["case_id"] not in truth:
+            st.excluded += 1
+        else:
+            by_case[r["case_id"]] = r
+    for cid in sorted(truth):
+        t = truth[cid]
+        r = by_case.get(cid)
         st.n += 1
-        st.errors += r["error"] is not None
-        st.parse_failures += r["parse_error"] is not None
-        p = r["parsed"]
+        p = None
+        if r is None:
+            st.missing += 1
+        else:
+            st.errors += r["error"] is not None
+            st.parse_failures += r["parse_error"] is not None
+            p = r["parsed"]
         ok = p is not None and p["decision"] == t["decision"]
         st.correct += ok
         if t["decision"] == "ESCALATE":
@@ -96,37 +114,53 @@ def model_stats(key: str, rows: list[dict], truth: dict[str, dict]) -> ModelStat
             got = answers.get(a["evidence_id"])
             st.ident_hit += got is not None and got["identity"] == a["identity"]
             st.risk_hit += got is not None and got["risk_relevant"] == a["risk_relevant"]
+        if r is None:
+            continue
         if r["error"] is None:
             st.in_tokens.append(r["input_tokens"])
             st.out_tokens.append(r["output_tokens"])
             st.latencies.append(r["latency_ms"])
+            if r["model_version"]:
+                st.versions.append(r["model_version"])
         st.costs.append(r["cost_usd"])
-        if r["model_version"]:
-            st.versions.append(r["model_version"])
     return st
 
 
 def d9_outcome(accs: dict[str, float]) -> tuple[str, str]:
-    best_k = max(accs, key=lambda k: accs[k])
-    worst_k = min(accs, key=lambda k: accs[k])
+    valid = {k: v for k, v in accs.items() if not math.isnan(v)}
+    if len(valid) != len(accs) or not valid:
+        return "incomplete", "a model has no accuracy; rerun before deciding"
+    best_k = max(sorted(valid), key=lambda k: valid[k])
+    worst_k = min(sorted(valid), key=lambda k: valid[k])
     notes = []
     outcome = "proceed"
-    if accs[best_k] > 0.95:
+    if valid[best_k] > 0.95:
         outcome = "harden"
         notes.append(
-            f"best model {best_k} is {pct(accs[best_k])} > 95%: add harder factors before S-2"
+            f"best model {best_k} is {pct(valid[best_k])} > 95%: add harder factors before S-2"
         )
-    if accs[worst_k] < 0.50:
+    if valid[worst_k] < 0.50:
         outcome = "investigate" if outcome == "proceed" else outcome + " + investigate"
         notes.append(
-            f"worst model {worst_k} is {pct(accs[worst_k])} < 50%: check prompt and labeler first"
+            f"worst model {worst_k} is {pct(valid[worst_k])} < 50%: check prompt and labeler first"
         )
     if not notes:
         notes.append(
-            f"best {best_k} {pct(accs[best_k])} <= 95% and worst {worst_k} "
-            f"{pct(accs[worst_k])} >= 50%"
+            f"best {best_k} {pct(valid[best_k])} <= 95% and worst {worst_k} "
+            f"{pct(valid[worst_k])} >= 50%"
         )
     return outcome, "; ".join(notes)
+
+
+def ledger_totals(path: Path) -> dict[str, float] | None:
+    if not path.exists():
+        return None
+    totals: dict[str, float] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            totals[row["bucket"]] = totals.get(row["bucket"], 0.0) + row["cost_usd"]
+    return totals
 
 
 def render(
@@ -144,26 +178,30 @@ def render(
         mk: model_stats(mk, load_rows(results_dir / f"{mk}.jsonl"), truth) for mk in model_keys
     }
     n_esc = sum(t["decision"] == "ESCALATE" for t in truth.values())
+    incomplete = {mk: s.missing for mk, s in stats.items() if s.missing}
 
     out: list[str] = []
     w = out.append
-    w("# Namesake S-1 results (30-case end-to-end slice)\n")
+    w(f"# Namesake S-1 results ({len(cases)}-case end-to-end slice)\n")
     w(
         f"Generated by `bench report` from `{cases_path.as_posix()}` and "
         f"`{results_dir.as_posix()}/*.jsonl`. Do not edit by hand.\n"
     )
+    if incomplete:
+        w(f"**INCOMPLETE:** cases with no result row (counted as wrong): {incomplete}.\n")
     w(
-        f"Cases: {len(cases)} ({n_esc} ESCALATE, {len(cases) - n_esc} CLEAR). "
-        "Runs per model: 1. Errors and parse failures count as wrong (FR-8).\n"
+        f"Cases: {len(cases)} ({n_esc} ESCALATE, {len(cases) - n_esc} CLEAR). Rows used: run 0 at "
+        f"prompt version `{PROMPT_VERSION}`; other rows are excluded and counted below. Errors, parse "
+        "failures and missing rows count as wrong (FR-8).\n"
     )
     w(
-        "Intervals are Wilson 95% on 30 independent cases (one run each). The case-clustered "
-        "bootstrap of FR-4 comes in S-5.\n"
+        f"Intervals are Wilson 95% on {len(cases)} independent cases (one run each). The "
+        "case-clustered bootstrap of FR-4 comes in S-5.\n"
     )
 
     w("## Accuracy\n")
     w(
-        "| Model | Pinned ID (served version) | Rows | Decision accuracy (95% CI) | Escalation recall | "
+        "| Model | Pinned ID (served version) | Cases | Decision accuracy (95% CI) | Escalation recall | "
         "Clear rate | Identity acc. (per article) | Risk acc. (per article) |"
     )
     w("|---|---|---|---|---|---|---|---|")
@@ -183,15 +221,22 @@ def render(
     w("")
 
     w("## Reliability\n")
-    w("| Model | Provider errors | Parse failures | Parse-failure rate |")
-    w("|---|---|---|---|")
+    w(
+        "| Model | Provider errors | Parse failures | Parse-failure rate | Missing rows | Excluded rows |"
+    )
+    w("|---|---|---|---|---|---|")
     for mk, s in stats.items():
         w(
-            f"| {mk} | {s.errors} | {s.parse_failures} | {pct(s.parse_failures / s.n if s.n else math.nan)} |"
+            f"| {mk} | {s.errors} | {s.parse_failures} | "
+            f"{pct(s.parse_failures / s.n if s.n else math.nan)} | {s.missing} | {s.excluded} |"
         )
     w("")
 
     w("## Tokens, cost and latency per call\n")
+    w(
+        "Latency is the final attempt only (retries and backoff excluded). Cost per call includes "
+        "every attempt.\n"
+    )
     w(
         "| Model | Price in/out ($/1M) | Mean input tok | Mean output tok (incl. thinking) | "
         "Max output tok | Mean cost/call | Max cost/call | S-1 total | p50 / p95 latency |"
@@ -215,8 +260,16 @@ def render(
         f"Contestants: mean cost per call × {FULL_RUNS * FULL_CASES:,} calls "
         f"({FULL_RUNS} runs × {FULL_CASES} cases). Grading (FR-3, D-7): {GRADED_NOTES} notes by "
         f"`{GRADER_KEY}` and {CROSS_GRADED_NOTES} by `{CROSS_GRADER_KEY}`, each assumed to cost one "
-        f"contestant call of that model. S-2 prose: ~{PROSE_ARTICLES_EST} DeepSeek calls, also assumed to "
-        "cost one contestant call each. The high estimate uses the max cost per call seen in S-1.\n"
+        f"contestant call of that model. S-2 prose: ~{PROSE_ARTICLES_EST} articles × "
+        f"{PROSE_ATTEMPTS_EST:g} attempts (high: × {PROSE_ATTEMPTS_MAX}, the FR-9 maximum), each "
+        "assumed to cost one DeepSeek contestant call. The high estimate uses the max cost per "
+        "call seen here. Not modelled: S-3 prompts are built from longer LLM prose (S-2), so input "
+        "tokens per call will rise somewhat.\n"
+    )
+    w(
+        f"Usable budget: the ledger refuses a call when spent + in-flight worst cases would pass "
+        f"the cap, so a run at concurrency {CONCURRENCY} stops about {CONCURRENCY} × (largest "
+        "per-call reservation) short of the cap. A projection must fit under that usable figure.\n"
     )
     mean_cost = {mk: statistics.fmean(s.costs) if s.costs else 0.0 for mk, s in stats.items()}
     max_cost = {mk: max(s.costs, default=0.0) for mk, s in stats.items()}
@@ -227,8 +280,7 @@ def render(
             (f"S-3 contestant {mk} ({n:,} calls)", mean_cost[mk] * n, max_cost[mk] * n)
         )
     if GRADER_KEY in mean_cost:
-        b = models[GRADER_KEY].bucket
-        lines[b].append(
+        lines[models[GRADER_KEY].bucket].append(
             (
                 f"S-4 grader {GRADER_KEY} ({GRADED_NOTES} calls)",
                 mean_cost[GRADER_KEY] * GRADED_NOTES,
@@ -246,27 +298,46 @@ def render(
         )
         lines[b].append(
             (
-                f"S-2 prose via {CROSS_GRADER_KEY} (~{PROSE_ARTICLES_EST} calls)",
-                mean_cost[CROSS_GRADER_KEY] * PROSE_ARTICLES_EST,
-                max_cost[CROSS_GRADER_KEY] * PROSE_ARTICLES_EST,
+                f"S-2 prose via {CROSS_GRADER_KEY} (~{PROSE_ARTICLES_EST} articles)",
+                mean_cost[CROSS_GRADER_KEY] * PROSE_ARTICLES_EST * PROSE_ATTEMPTS_EST,
+                max_cost[CROSS_GRADER_KEY] * PROSE_ARTICLES_EST * PROSE_ATTEMPTS_MAX,
             )
         )
-    s1_spent = {
+    from_ledger = ledger_totals(budget.ledger_path)
+    results_spend = {
         b: sum(sum(s.costs) for mk, s in stats.items() if models[mk].bucket == b)
         for b in budget.caps
     }
+    spent = {
+        b: (from_ledger or {}).get(b, 0.0) if from_ledger else results_spend[b] for b in budget.caps
+    }
+    spent_label = (
+        "Spent to date (ledger)" if from_ledger is not None else "S-1 spend (results rows)"
+    )
+    est_in_max = max((estimate_input_tokens(*build_prompt(c)) for c in cases), default=0)
+    reserve = {b: 0.0 for b in budget.caps}
+    for mk in model_keys:
+        m = models[mk]
+        if m.price_in is not None and m.price_out is not None:
+            r = (est_in_max * m.price_in + max_output_tokens(m) * m.price_out) / 1e6
+            reserve[m.bucket] = max(reserve[m.bucket], r)
     w("| Bucket | Item | Estimate | High estimate |")
     w("|---|---|---|---|")
     for b, cap in budget.caps.items():
         for label, est, hi in lines[b]:
             w(f"| {b} | {label} | {usd(est)} | {usd(hi)} |")
-        tot = s1_spent[b] + sum(e for _, e, _ in lines[b])
-        tot_hi = s1_spent[b] + sum(h for _, _, h in lines[b])
-        verdict = "fits" if tot <= cap else "**exceeds cap**"
-        w(f"| {b} | S-1 spend (actual) | {usd(s1_spent[b])} | {usd(s1_spent[b])} |")
+        tot = spent[b] + sum(e for _, e, _ in lines[b])
+        tot_hi = spent[b] + sum(h for _, _, h in lines[b])
+        usable = cap - CONCURRENCY * reserve[b]
+        verdict = "fits" if tot <= usable else "**does not fit**"
+        w(f"| {b} | {spent_label} | {usd(spent[b])} | {usd(spent[b])} |")
         w(
-            f"| **{b}** | **Projected total vs cap ${cap:.2f}** | **{usd(tot)} ({100 * tot / cap:.0f}% of cap, "
-            f"{verdict})** | **{usd(tot_hi)} ({100 * tot_hi / cap:.0f}%)** |"
+            f"| {b} | Usable budget: cap ${cap:.2f} − {CONCURRENCY} × max reservation "
+            f"{usd(reserve[b])} | {usd(usable)} | {usd(usable)} |"
+        )
+        w(
+            f"| **{b}** | **Projected total vs usable budget** | **{usd(tot)} ({100 * tot / cap:.0f}% "
+            f"of cap, {verdict})** | **{usd(tot_hi)} ({100 * tot_hi / cap:.0f}% of cap)** |"
         )
     w("")
 
