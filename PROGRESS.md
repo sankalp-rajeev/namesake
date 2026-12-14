@@ -216,3 +216,14 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
   | deepseek_flash | 1,211 | 914 | 2,906 | $0.0015 |
 
 - **A-3 at risk again.** On hardened cases, Gemini Flash's output roughly doubled compared with S-1. Projected Google spend for the full design (S-3 at 5 × 300, plus 900 notes graded by gemini_flash, assuming one grading call costs one contestant call) is **$57.68**, against a usable budget of about $49.7 under the r5 $55 cap (8 in-flight reservations of $0.67). The grading assumption is crude, because the grader runs at temperature 0 with a different prompt. S-4 measures the real cost. DeepSeek projects to $3.81 of $5.
+
+### 2026-12-14 — Handoff to another machine (S-2 paused)
+- **State:** branch `s2-dataset`, draft [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8) (CI green, mergeable). No paid call has been made since the V-14 run. The ledger in this commit is complete: 382 rows, Google $2.2256, DeepSeek $0.2172.
+- **Pending owner decision:** approve the proposed V-14 generator adjustment and a ~$2 rerun on a new 60-case seed:
+  - tighter date and age arithmetic (boundary within 14 days of the 6-year line; ages, DOBs and birth years off by exactly 1 or 2 near birthdays);
+  - matter traps (a later dismissal of the same-name stranger's own case);
+  - country-only same-name strangers.
+  Alternatively, override the neutral-context LLM prose design.
+- **Then:** the full 300-case build (seed 20261214; its DeepSeek prose is a paid step, so ask first), `bench gen --handcheck data/cases/cases_v1.jsonl` for the 60-case sheet and view, and finish the PR.
+- **Not in git, by design:** `.env` (DEEPSEEK_API_KEY, GOOGLE_CLOUD_PROJECT=namesake-bench-3011, GOOGLE_CLOUD_LOCATION=global), gcloud ADC, and the raw OFAC CSVs in `data/cache/ofac/`. The CSVs aren't needed, because the derived keys in `data/sdn/` are committed. The scratch `models_r5_16384.yaml` is no longer needed, because main's `config/models.yaml` now has 16,384.
+- **New machine:** run `uv sync`, then `env -u PYTHONPATH BENCH_FAKE=1 uv run pytest -q` (344 passed here). The `env -u PYTHONPATH` prefix is only needed where ROS is sourced.
