@@ -1,0 +1,448 @@
+# Namesake v0: an adverse-media alert triage benchmark — Technical PRD
+
+<!-- prd-control:start -->
+- **Status:** Approved
+- **Depth:** Short
+- **Revision:** r4
+- **Content hash:** 8a0d40f593b0
+- **Review:** Self-check only (r4); independent review optional at Short depth
+- **Approval:** Approved by Sankalp Rajeev on 2026-12-14 for r4 (hash 8a0d40f593b0)
+- **Author:** Claude (senior engineer and delegated product owner) for Sankalp Rajeev
+- **Last updated:** 2026-12-14
+<!-- prd-control:end -->
+
+## 1. Summary
+
+A small public benchmark that measures how well LLMs triage **adverse-media screening alerts** by following a written review procedure. It has 300 synthetic, fictional cases whose correct answers are computed by code from the procedure. Three API models run 5 times each. The report covers accuracy with confidence intervals, run-to-run variance, which difficulty factors break models, and cost per 1,000 alerts. Case notes are scored by an LLM grader that is validated against the owner's own labels. Everything is published as a Hugging Face dataset, a GitHub repo and a plain-English write-up.
+
+The work exists to close specific portfolio gaps for a research/benchmarks role: **nothing published**, **no validated model-based grader**, **no fraud/compliance work**, and **no plain-language write-up**. Anything that doesn't serve one of those, or the credibility of the result, is out of scope.
+
+The architecture is a file-based Python CLI pipeline: generate → run → grade → analyze → publish, with JSONL files committed to git. The first slice runs 30 cases end to end on real providers. The failure that would hurt most is a **labeling bug** that makes the published accuracy numbers wrong (FM-1).
+
+**Decision needed from the reader:** Approve this revision. The owner delegated product and design decisions to Claude on 2026-12-14; approval of the document stays with the owner.
+
+## 2. Context and current state
+
+**Sources read:**
+- the Footprint "Research & Benchmarks" job description (supplied by the owner)
+- the owner's Google Cloud Billing credits page (7 × $10 Gen AI & Cloud credits available, 2026-12-14)
+- the owner's DeepSeek usage page ($6.20 balance; V4.1-Flash-1214 announced 2026-12-14)
+- the Gemini API and DeepSeek pricing pages (checked 2026-12-14)
+- prior work: Taktile's KYBench (labs.taktile.com/benchmarks/kybench, April 2026), a public adverse-media investigation benchmark of eight frontier models on real businesses with expert annotation. It reports detection accuracy, evidence quality, run-to-run reliability and cost.
+
+No repo exists yet.
+
+**Current behavior:** N/A — greenfield.
+
+**Proposed change in one line:** no benchmark → a published, reproducible v0 benchmark with a dataset, results and a write-up.
+
+**Compatibility constraints:** N/A — nothing depends on it yet. After publication, the dataset schema (§5.5) becomes a public contract: changes ship as v1.1+ and never edit v1 in place.
+
+**Glossary:**
+- **Adverse media:** news reporting that links a person to financial crime.
+- **Alert triage:** deciding whether a screening hit is a false positive (CLEAR) or needs an analyst (ESCALATE).
+- **SOP:** the written review procedure in §5.5.
+- **Contestant:** a model being evaluated.
+- **κ (kappa):** Cohen's kappa, a measure of agreement corrected for chance.
+
+## 3. Product intent
+
+### 3.1 Problem and evidence
+The owner's record already shows rigorous evaluation work: pre-registered studies, Wilson and bootstrap intervals, cost tracking. But the target role asks for four things the record lacks:
+- a published benchmark or dataset
+- model-based graders checked against human review
+- exposure to fraud, risk or compliance work
+- writing for non-technical readers
+
+The evidence is the JD's must-have and nice-to-have lists. A public adverse-media benchmark already exists (KYBench, §2), so Namesake must not claim to be first. Its distinct contribution is open, fully reproducible data with **controlled difficulty factors** and **labels derived from a written procedure**, which lets it say *which* conditions (transliterated names, same-name strangers, stale or resolved news) make models fail. Banks evaluating AI agents also need checkable evidence of model behavior on this task. That is the JD's stated thesis, unverified by us.
+
+### 3.2 Users and workflows
+| User | Job / workflow today | What changes for them |
+|---|---|---|
+| Hiring team (research/benchmarks role) | Judges candidates from resumes | Can open a real dataset, method and results built in their domain |
+| Practitioner evaluating LLMs for AML triage | No public, checkable task-level numbers | Can rerun the benchmark and read per-factor failures and cost |
+| Owner | Needs resume evidence fast | Gets one resume bullet, links, and an interview story backed by committed files |
+
+### 3.3 Why now
+- The owner wants the application out as soon as possible.
+- Gemini Flash's introductory API price runs through 2026-12-31 and roughly doubles after, per the Gemini pricing page, so paid runs should finish this month.
+
+### 3.4 Success metrics and baseline
+| Metric | Baseline | Target | How it is measured | Status |
+|---|---|---|---|---|
+| Benchmark published | none | HF dataset + repo + write-up live | V-12 | Proposed |
+| Time to publish | — | ≤ 4 working days from approval | Dates in the progress file | Proposed |
+| Spend | $0 | ≤ $22 Google + ≤ $4 DeepSeek | Ledger totals (V-7) | Proposed |
+| Resume bullet fully backed | — | Every number in the bullet traces to `report/results.md` | Manual check at handoff | Proposed |
+
+### 3.5 Constraints
+- **Budget:** $70 in Google Cloud credits and $6.20 DeepSeek balance (owner's billing pages, 2026-12-14). Caps are in NFR-1.
+- **Time:** days, not weeks.
+- **Compute:** no GPU needed. Everything runs on the owner's Razer laptop under WSL2 (Ubuntu), with the repo on the WSL filesystem (`~/`, not `/mnt/c`), so there is a single cost ledger (D-11).
+- **Expertise:** no compliance expert is available. Correctness is defined against the written SOP, and the limits are stated publicly (FR-5).
+- **Legal/reputational:** no real people, companies or outlets in the data.
+
+### 3.6 Scope: MVP, later, and non-goals
+- **MVP:**
+  - dataset with code-computed labels (FR-1)
+  - contestant runs (FR-2)
+  - validated grader (FR-3)
+  - generated report (FR-4)
+  - publication (FR-5)
+  - budget control (NFR-1)
+- **Later** (each only if a reviewer or interviewer asks for it):
+  - Claude/GPT contestants via Vertex Model Garden or OpenRouter
+  - an open-weight model on Colab
+  - a harness ablation (with vs without the SOP)
+  - citation precision/recall
+  - more alert types
+  - expert review of cases
+- **Non-goals:** any UI, a leaderboard service, fine-tuning, real news data, claims about real-world compliance performance.
+
+## 4. Requirements
+
+### 4.1 Functional requirements
+| ID | Priority | Requirement | Acceptance | Verification |
+|---|---|---|---|---|
+| FR-1 | Must | The generator shall produce 300 cases valid against the case schema (§5.5). Every `truth` field shall be computed by a pure function applying the SOP to the case's fact list, with no model involved. | Given seed 20261214, When `bench gen --n 300` runs, Then 300 schema-valid lines exist, 40–50% are ESCALATE, every factor level appears ≥ 20 times, and the owner agrees with truth on 60/60 hand-checked cases | V-1, V-2, V-3, V-4 |
+| FR-2 | Must | When `bench run` is invoked, the runner shall call each contestant 5 times per case with the identical prompt (SOP + case with `truth`, `factors` and `generator` removed). It shall append one result row per call recording the pinned model version, tokens, cost and latency. | 3 models × 5 runs × 300 cases = 4,500 unique result rows; no prompt contains any truth/factor value | V-5, V-6 |
+| FR-3 | Must | The grader shall score all 900 run-0 case notes (300 × 3 contestants) PASS/FAIL against a 4-criterion rubric. The analysis shall report Cohen's κ between the grader and the owner's labels on 60 notes (20 per contestant), with a 95% bootstrap CI, overall and per contestant. | κ and CI appear in the report. If κ < 0.6, the report says the grader is not reliable and note quality uses human labels only | V-8 |
+| FR-4 | Must | `bench report` shall generate `report/results.md` and figures only from committed files. Accuracy is the mean over 5 runs of per-case correctness, and every CI is a case-clustered bootstrap (10,000 resamples of cases). The report includes: decision accuracy with 95% CI; escalation recall (share of true-ESCALATE cases escalated); clear rate (share of true-CLEAR cases cleared); per-model run-to-run sd and decision flip rate; paired bootstrap CIs of accuracy differences between every model pair; accuracy by factor level; per-article identity and risk accuracy; parse-failure rate; cost per 1,000 alerts; p50/p95 latency. | Rerunning on the same files gives byte-identical output; CI fails if the committed report is stale | V-9, V-10 |
+| FR-5 | Must | The project shall publish three things. (a) A Hugging Face dataset with a 100-case stratified sample, the SOP, and a data card covering the task, generation, labeling, factors and limits. (b) The public GitHub repo with all 300 cases, the results and the report. (c) An ~800-word plain-English write-up. | All three load without login; the card's limits section names: synthetic, fictional, one alert type, English, not reviewed by a compliance expert; the card and write-up cite KYBench as prior work and make no "first" claim | V-12 |
+
+### 4.2 Error, recovery, and edge-case behavior
+| ID | Priority | Requirement | Acceptance | Verification |
+|---|---|---|---|---|
+| FR-6 | Should | If a provider call fails (429, 5xx, timeout 120 s), then the client shall retry up to 4 times with exponential backoff and jitter. After that it records the row with `error` set and `parsed` null. | Error rows are counted in the report; the final error rate is ≤ 2% | V-6 |
+| FR-7 | Should | If the runner is interrupted, then rerunning the same command shall skip keys already present (case_id + model_key + run_idx + prompt_version) and never write duplicates. | Kill at ~50% and rerun → 4,500 unique rows, 0 duplicates | V-6 |
+| FR-8 | Should | If a model response is not valid JSON matching the response schema, then the row shall store `parse_error`, and the decision shall count as wrong. | Parse-failure rate is reported per model | V-9 |
+| FR-9 | Should | If generated article prose lacks a required fact string or adds an identifier not in the fact list, then the generator shall retry up to 3 times, then fall back to template text and set `prose_model` to `template`. | 100% of articles pass the validator; fallback rate is printed (Proposed ≤ 10%) | V-3 |
+
+### 4.3 Non-functional requirements
+| ID | Priority | Requirement (with number and unit) | Acceptance | Verification |
+|---|---|---|---|---|
+| NFR-1 | Must | All paid calls shall pass through a ledger. The ledger shall refuse any call that would push spend past $22 (Google bucket) or $4 (DeepSeek bucket), and shall refuse any model whose price is not configured. | With a $0.01 cap on the fake provider, the run stops with BudgetExceeded; final ledger totals are ≤ the caps | V-7 |
+| NFR-2 | Should | The full run (4,500 calls) shall finish in ≤ 3 h wall time on the Razer under WSL2 at concurrency 8 per provider. | Measured in S-3 | V-6 |
+| NFR-3 | Should | The template-mode dataset shall be byte-identical across rebuilds with the same seed. | Two builds give the same sha256 | V-2 |
+
+## 5. System design and architecture
+
+### 5.1 Architecture overview and why this shape
+```mermaid
+flowchart LR
+  G[gen: facts → label → prose] -->|data/cases/cases_v1.jsonl| R[run: prompt builder + runner]
+  R -->|results/*.jsonl| GR[grade]
+  R --> A[analysis + report]
+  GR -->|grades/*.jsonl| A
+  H[owner labels: labels/*.csv] --> A
+  C[client + ledger] --- G & R & GR
+  C -->|HTTPS| V[(Vertex AI Gemini)]
+  C -->|HTTPS| D[(DeepSeek API)]
+  A -->|report/results.md| P[publish: HF + repo + write-up]
+```
+A batch pipeline of plain files fits a one-off study: every number traces to a committed file, any stage can be rerun alone, and there's nothing to operate. Two alternatives were rejected:
+- **An eval framework** (Inspect, promptfoo): it adds learning time and hides the statistics the role wants to see.
+- **A database:** it's unnecessary at 4,500 rows.
+
+### 5.2 Components and responsibilities
+| Component | Owns | Talks to | Technology | Why this choice |
+|---|---|---|---|---|
+| `bench/gen` | Fact lists, SOP labeler (pure), prose + validator, case build, hand-check sheet | client (prose only) | Python 3.11 | D-1, D-3 |
+| `bench/client` | Provider adapters, retries, structured output, fake mode (`BENCH_FAKE=1`) | ledger, Vertex, DeepSeek | google-genai (vertexai=True), openai SDK | D-4 |
+| `bench/ledger` | Price table, caps, `ledger/razer-wsl.jsonl` | config files | Python + file lock | NFR-1 |
+| `bench/run` | Prompt builder (the only place model input is made), runner, resume | client | asyncio | FR-2, FR-7 |
+| `bench/grade` | Rubric prompt, grader runner | client | — | D-7 |
+| `bench/analysis` | Metrics, Wilson, paired bootstrap, κ, figures, report | committed files | numpy, scipy, statsmodels, matplotlib | D-6 |
+| `bench/publish` | HF sample selection and upload, data card | HF Hub | huggingface_hub | FR-5 |
+
+### 5.3 Key flows
+1. **Generate:** the owner sets a seed. `gen` samples factor levels, builds fact lists, and labels them by the SOP. Prose is written through the client (DeepSeek) and validated, with template fallback. The case is schema-validated and written. The hand-check sheet lists 60 stratified cases.
+2. **Run:** for each (model, run, case), skip it if the key exists. Otherwise build the prompt, `ledger.reserve`, call the provider, retry on failure, parse and validate, `ledger.record`, and append the row. *Failure path:* BudgetExceeded stops the run cleanly. Already-written rows stay; the owner raises the cap or stops.
+3. **Grade and analyze:** the grader scores run-0 notes. The owner fills `labels/notes_human_60.csv`. `report` computes everything from files and writes `report/results.md`.
+
+### 5.4 Data model and storage
+All data lives in git as JSONL or CSV, about 10 MB in total.
+- `data/cases/cases_v1.jsonl`: 300 rows
+- `results/<model_key>.jsonl`: 1,500 rows each
+- `grades/<grader_key>.jsonl`
+- `labels/cases_handcheck_60.csv`: case_id, decision_truth, agree, comment
+- `labels/notes_human_60.csv`: case_id, model_key, run_idx, overall, comment
+- `ledger/rog.jsonl`
+
+Retention: permanent, since the data is public.
+
+### 5.5 Interfaces and contracts
+
+**SOP v1** (stored verbatim at `data/sop_v1.md` in S-1; review date is given per case). The model gets this text and the case:
+
+1. **Identity, per article.** Apply the tests in this order: NO_MATCH first, then MATCH, then INSUFFICIENT. Age means completed years at the article's publication date.
+   - Spelling and transliteration variants (Mohammed/Muhammad, Aleksandr/Alexander) count as the same name. Surname plus first initial only is a partial name.
+   - **NO_MATCH** if the article's age or DOB differs from the customer's age at publication by more than 1 year, or the article's nationality or residence country differs from the customer's.
+   - **MATCH** if the name matches (exactly or as a variant) and both age/DOB and country are stated and consistent.
+   - **INSUFFICIENT** otherwise: nothing conflicts, but something is missing or the name is partial.
+2. **Risk relevance, per article.** The article is risk-relevant only if all three hold:
+   - (a) it reports a charge, conviction, regulatory sanction or investigation for fraud, money laundering, bribery/corruption, sanctions evasion, terrorist financing or tax evasion;
+   - (b) it was published ≤ 6 years before the review date;
+   - (c) no later article in the file reports acquittal, dismissal or dropped charges in that matter.
+   
+   Traffic offences, civil disputes, positive coverage, and an article that itself reports an acquittal are not risk-relevant.
+3. **Decision.** ESCALATE if any article has identity MATCH or INSUFFICIENT and is risk-relevant. Otherwise CLEAR.
+4. **Note.** 2–4 sentences: the deciding article(s), why, and the decision. Cite evidence IDs, and use only facts from the file.
+
+**Case (one JSONL line)** — field: type.
+- `case_id`: `FCB-NNNN`
+- `version`: `v1`
+- `review_date`: date
+- `customer`: {customer_id, full_name, dob, nationality, residence_city, residence_country, occupation}
+- `alert`: {alert_id, alert_type: `ADVERSE_MEDIA`, matched_name, match_score 0–100}
+- `evidence`: 1–3 × {evidence_id `E<n>`, kind `news_article`, published_date, source, headline, body}
+- `truth`: {articles: [{evidence_id, identity, risk_relevant}], decision, key_evidence [ids], rationale}
+- `factors`:
+  - name_form: exact | transliteration | partial
+  - name_commonness: common | rare
+  - identity_condition: match | dob_conflict | country_conflict | missing_identifiers
+  - offense: predicate | non_predicate | none
+  - recency: current | stale
+  - resolution: none | later_cleared
+  - distractor: none | same_name_other_person
+- `generator`: {seed, generator_version, prose_model}
+
+`truth`, `factors` and `generator` never reach a model. Generator constraint: a resolution (acquittal/dismissal) article is always about the same person and matter as the article it resolves, and a same-name distractor always has a conflicting identifier (NO_MATCH).
+
+**Model response** (strict JSON):
+- `articles`: [{evidence_id, identity: MATCH | NO_MATCH | INSUFFICIENT, risk_relevant: bool}]
+- `decision`: ESCALATE | CLEAR
+- `cited_evidence`: [ids]
+- `case_note`: string
+
+**Result row:**
+- `case_id`, `model_key`, `model_version`, `run_idx`, `prompt_version`
+- `temperature` (null = provider default)
+- `started_at`, `latency_ms`, `input_tokens`, `output_tokens` (includes billed thinking tokens), `cost_usd`
+- `raw_text`, `parsed` (object or null), `parse_error`, `error`
+
+**Grade row:**
+- `case_id`, `model_key`, `run_idx`, `grader_key`, `grader_version`, `rubric_version`
+- `criteria`: {faithful_to_file, states_reason, cites_decisive_evidence, no_invented_facts} (bools)
+- `overall`: PASS only if all four are true
+- `cost_usd`, `error`
+
+**Client:** `async complete(model_key, system, user, response_schema, temperature=None, purpose) -> Completion{text, parsed, parse_error, error, model_version, input_tokens, output_tokens, latency_ms, cost_usd}`. It is the only code that calls a provider SDK. `BENCH_FAKE=1` returns deterministic fake output at $0.
+
+**CLI:** `bench gen | run | grade | report | publish`.
+
+**Config:** `config/models.yaml` holds per model: provider, pinned model_id, price_in, price_out (USD per 1M tokens), budget bucket. `config/budget.yaml` holds the caps.
+
+### 5.6 Decisions and alternatives
+| ID | Decision | Options considered | Choice and rationale | Consequences | Decider | Status |
+|---|---|---|---|---|---|---|
+| D-1 | Source of truth labels | A: compliance expert / B: LLM-labeled / C: code applying a written SOP | C. It's exact, cheap, auditable, and lets the benchmark claim "correct per the stated procedure" without an expert. | Measures procedure-following, not real-world judgment; stated in the card | Owner | Proposed |
+| D-2 | Task scope | A: one alert type / B: adverse media + sanctions + transaction monitoring | A, adverse media: it's named in the JD, and one task finishes in days | Narrow claim | Owner | Proposed |
+| D-3 | Data realism | A: real news and people / B: fictional, generated | B, avoiding defamation and licensing problems. Names are checked against the public OFAC SDN list. | Less realism, stated in limits | Owner | Proposed |
+| D-4 | Gemini access | A: AI Studio API key / B: Vertex AI on a project billed to the credits | B (Provisional). Cloud credits apply to Google Cloud usage; the AI Studio balance may be separate per the Billing page banner. S-1 confirms by checking billing. | Needs gcloud ADC setup | Owner | Provisional |
+| D-5 | Storage | A: JSONL/CSV in git / B: SQLite / C: DB | A: diffable, publishable, enough at 4,500 rows | Report regenerates from files | Claude | Proposed |
+| D-6 | Statistics | A: point accuracies / B: Wilson CIs treating every call as independent / C: case-clustered bootstrap (10,000 resamples, per-case accuracy averaged over runs) for all accuracy CIs and pairwise differences + flip rate + κ with bootstrap CI | C: the 5 runs of one case are not independent, so resampling cases is honest; it answers what the role asks (variance, "is the difference real") | More analysis code | Claude | Proposed |
+| D-7 | Grader | A: human only / B: LLM grader validated on 60 human labels | B: it closes the "model-based grader checked against own review" gap; gemini_pro grades, deepseek_flash cross-grades the 60 | Self-preference risk (FM-6) | Owner | Proposed |
+| D-8 | Sampling | A: temperature 0, 1 run / B: provider default, 5 runs | B: shows real variance, which is the point | 5× cost (still within budget, §5.8) | Owner | Proposed |
+| D-10 | Name | A: generic (FinCrime Triage Bench) / B: "Alert-Bench" or "TriageBench" / C: "Namesake" | C. The core difficulty is deciding whether a same-named person in the news is the customer, so the name says what the benchmark tests. B is taken by existing SOC and medical triage benchmarks; no LLM benchmark named Namesake was found (web search, 2026-12-14). | Repo `namesake-bench`, dataset `namesake-v1` | Claude (delegated by owner) | Accepted |
+| D-11 | Where it runs | A: native Windows / B: WSL2 (Ubuntu) on the Razer / C: the separate Ubuntu laptop | B, per the owner. The ledger's file lock and the tooling (uv, gcloud, coding agents) are Linux-first, which rules out A. Keeping the repo under `~/` avoids slow, unreliable file locking on `/mnt/c`. | Laptop sleep or crash can interrupt the full run, so FR-7 resume and the runbook entry matter | Owner | Accepted |
+| D-9 | Difficulty calibration | A: fixed generator / B: adjust once after S-1 | B. If S-1's best model is > 95% accurate, add harder factors (age arithmetic, distractors) before S-2. If the worst is < 50%, check prompt and labeler first. | One possible generator revision before the full build | Owner | Proposed |
+
+### 5.7 Dependencies
+| Dependency | Used for | Owner / source | Behavior when unavailable |
+|---|---|---|---|
+| Vertex AI Gemini | 2 contestants + grader | Google Cloud | Retry (FR-6); resume later (FR-7) |
+| DeepSeek API | 1 contestant, prose, cross-grader | DeepSeek | Same; prose falls back to template (FR-9) |
+| OFAC SDN list | Name-collision check | US Treasury public download | Cache the file once; S-2 is blocked until it's cached |
+| Hugging Face Hub | Publication | HF | Publish later; repo still public |
+
+### 5.8 Scale, performance, and cost budgets
+| Budget | Measured today | Proposed limit | Basis |
+|---|---|---|---|
+| Spend, Google bucket | $0 | $22 | Estimate: ~2.7M in / ~2.7M out tokens for 3 Gemini runs plus grading; S-1 measures real tokens per call |
+| Spend, DeepSeek bucket | $0 | $4 | Estimate ~$1–2.50 for 5 runs + ~$0.50 for prose at peak rates |
+| Tokens per call | unknown | measured in S-1 | Thinking tokens can dominate. S-1 extrapolates the full cost before S-3 starts. |
+| Wall time, full run | unknown | ≤ 3 h | NFR-2 |
+
+### 5.9 Compatibility and migration
+N/A for v0. After publication, any change to cases or the SOP produces `cases_v1.1` and `sop_v1.1`; v1 files are never edited.
+
+## 6. Failure modes and mitigations
+| ID | Component / scenario | What fails | Impact (L/M/H) | Detection | Mitigation (prevent) | Recovery (after) | Covered by |
+|---|---|---|---|---|---|---|---|
+| FM-1 | Labeler bug | Published truth is wrong | H | Branch-level unit tests; owner hand-check of 60 | Pure function, a test per SOP branch and boundary | Fix, rebuild, rerun affected cases | FR-1, V-1, V-4 |
+| FM-2 | Prompt builder | Truth/factors leak into the prompt, inflating scores | H | Leakage test over all 300 prompts | Single prompt builder; test asserts no truth keys or values | Rerun after fix | FR-2, V-5 |
+| FM-3 | Prose generation | Article drops or adds an identifier, so text and label disagree | H | Validator | Required-fact and forbidden-identifier checks; template fallback | Regenerate | FR-9, V-3 |
+| FM-4 | Benchmark saturated or broken | All models near 100% (no signal) or near chance | H | S-1 results | D-9 calibration rule | Adjust generator once | V-11 |
+| FM-5 | Cost runaway (thinking tokens, retries) | Credits exhausted mid-run | M | Ledger | Hard caps; S-1 cost extrapolation | Resume after raising the cap deliberately | NFR-1, V-7 |
+| FM-6 | Grader bias | Grader favors its own family or misjudges notes | M | Per-contestant κ; cross-grader | Report κ per model; human labels win if κ < 0.6 | Report human-only quality | FR-3, V-8 |
+| FM-7 | Provider errors or silent model update | Missing rows or mixed versions | M | Error count; `model_version` per row | Retries, resume, pinned IDs | Rerun missing keys; flag mixed versions in report | FR-6, FR-7, V-6 |
+| FM-8 | Credits don't apply to Gemini usage | Real money is charged | M | Cloud Billing after S-1's calls | Vertex on the credited billing account (D-4) | Switch access path before S-3 | V-13 |
+| FM-9 | Fictional name matches a real person | Reputational or legal risk | M | SDN check | Composite fictional names; drop collisions | Replace name, new version | FR-1, V-2 |
+| FM-10 | Overclaiming in the write-up | Readers trust it beyond what it shows | M | Self-review against the report | Numbers only from the report; limits section required | Correct post, new revision | FR-4, FR-5, V-12 |
+
+## 7. Security, privacy, and other engineering checks
+- **Threat model and security requirements:** Assets are the API keys/ADC and the integrity of the published results. Threats are leaked keys (see Secrets) and tampered or hand-edited numbers (FR-4 generates numbers from committed files; CI staleness check, V-10). There's no network service, so no attack surface.
+- **Privacy and data handling:** No personal data. All people and outlets are fictional (D-3, FM-9). Nothing sensitive is logged.
+- **Permissions and identity:** N/A — single owner. Publication is a manual owner action.
+- **Secrets:** The DeepSeek key lives in `.env` (git-ignored). Vertex uses gcloud application-default credentials. No key appears in code, logs, results or CI. GitHub secret scanning and push protection are on (§10).
+- **Accessibility:** The write-up uses alt text on figures and tables rather than image-only numbers. There's no other UI.
+- **Abuse and misuse:** N/A — a static dataset. The card states it's not for screening real people.
+- **Operational reliability:** Retries, resume and caps (FR-6, FR-7, NFR-1). No uptime target.
+
+### 7.1 AI / agent product requirements
+- **Tools:** none. Models only return JSON; nothing acts on their output.
+- **Human gates:** two. The owner approves publication after reading the report (S-6), and raising a budget cap is a manual config edit.
+- **Untrusted input:** inputs are our own generated cases, so there's no external content.
+- **Degraded modes:** FR-6 to FR-9.
+- **Versioning:** model_version, prompt_version and rubric_version are recorded on every row.
+- **Evals:** this project is the eval. The 60 hand-checked cases are the label audit, and the 60 human-labelled notes are the grader's validation set.
+- **Budgets:** NFR-1.
+- **Unsupervised operation:** N/A.
+
+## 8. Perspective review
+| Perspective | Top concerns | Answered by | Still open |
+|---|---|---|---|
+| End user (practitioner / hiring reader) | Can I trust and rerun this? What does it not show? | FR-4, FR-5, D-1, V-10, V-12 | — |
+| Product owner | Shipped fast; every part earns a resume line; budget | §3.6, NFR-1, S-1 decision rule D-9 | OD-1 |
+| Developer / maintainer | Clear contracts; stages rerunnable alone; fake mode for tests | §5.5, FR-7, `BENCH_FAKE` | — |
+| QA / test | Labels correct; no leakage; stats code correct | V-1, V-4, V-5, V-9 | — |
+| Security (attacker view) | Key leakage; tampered numbers | §7 Secrets, V-10 | — |
+| SRE / operations | Interrupted runs; provider outages; cost | FR-6, FR-7, NFR-1, FM-5 | — |
+| AI safety / evaluation validity | Saturation; grader bias; overclaiming | FM-4, FM-6, FM-10 | — |
+
+Designer, support, data, privacy: N/A. There's no UI beyond a static write-up, no users to support, and no personal data. Cost is covered under the product owner and NFR-1.
+
+## 9. Delivery and verification
+
+### 9.1 First vertical slice
+**S-1: 30 cases end to end on real providers.** It covers:
+- the SOP labeler with full unit tests
+- 30 cases built with template prose
+- the prompt builder with a leakage test
+- the client + ledger for all 3 contestants
+- 1 run per model
+- a minimal report: accuracy, parse-failure rate, tokens and cost per call, extrapolated full-run cost
+- Tests assumptions: A-1 (credits apply via Vertex), A-2 (models return valid JSON), A-3 (cost fits caps), and D-9 (the task discriminates).
+- Needs: §5.5 contracts and SOP, pinned model IDs and prices in config (OD-1), the DeepSeek key, a Vertex project on the credited billing account.
+- Done when: V-1, V-5, V-7, V-11, V-13 pass.
+
+### 9.2 Slices and sequencing
+| ID | Slice (end-to-end behavior) | Depends on | Can run in parallel with | Requirements | Verification |
+|---|---|---|---|---|---|
+| S-0 | Repo bootstrap: layout, pyproject, CI (lint + tests in fake mode), AGENTS.md → this PRD, PROGRESS.md | — | — | — | V-0 |
+| S-1 | 30-case end-to-end run on real providers | S-0 | — | FR-1 (labeler), FR-2, NFR-1 | V-1, V-5, V-7, V-11, V-13 |
+| S-2 | Full 300-case dataset: LLM prose + validator, SDN check, stratification, hand-check sheet; owner hand-checks 60 | S-1 | S-4, S-5 (build only) | FR-1, FR-9, NFR-3 | V-2, V-3, V-4 |
+| S-3 | Full runs: 3 × 5 × 300 with resume | S-2 (hand-check passed) | S-4 build | FR-2, FR-6, FR-7, FR-8, NFR-2 | V-6 |
+| S-4 | Grader + owner note labels + κ | S-1 (to build on S-1 notes); S-3 run 0 for final grading | S-2, S-5 | FR-3 | V-8 |
+| S-5 | Full analysis and generated report | S-1 (to build on S-1 results); S-3 + S-4 for final numbers | S-2, S-4 | FR-4 | V-9, V-10 |
+| S-6 | Publish: HF sample + card, repo public, write-up | S-5 final | — | FR-5 | V-12 |
+
+### 9.3 Verification plan
+| ID | Check | Type | Expected result | Slice |
+|---|---|---|---|---|
+| V-0 | `uv sync && pytest -q` locally and in CI on a fresh clone | integration | Exit 0 in CI on `main`; ruff reports 0 errors | S-0 |
+| V-1 | `tests/test_label.py`: one test per SOP branch (MATCH/NO_MATCH/INSUFFICIENT; age off by 1 → consistent, by 2 → NO_MATCH; published exactly 6 years before → relevant, 6 years + 1 day → not; later acquittal → not relevant; distractor with NO_MATCH + predicate → CLEAR) plus worked examples W-1..W-3 below | unit | All tests pass; W-1 → ESCALATE (E1 MATCH, relevant); W-2 → CLEAR (E1 NO_MATCH, relevant); W-3 → CLEAR (E1 and E2 INSUFFICIENT, not relevant) | S-1 |
+| V-2 | Build 300 cases twice with seed 20261214 in template mode; then the LLM-prose build | integration | 300 schema-valid lines; ESCALATE share 40–50%; every factor level ≥ 20; 0 names on the cached SDN list; template builds have equal sha256 | S-2 |
+| V-3 | Prose validator over all 300 cases | integration | 100% of articles contain the required facts and no extra identifiers; fallback rate printed | S-2 |
+| V-4 | Owner fills `labels/cases_handcheck_60.csv` | manual | 60/60 agree. Any disagreement → labeler fix, rebuild, and those cases rechecked until 60/60 | S-2 |
+| V-5 | Leakage test: build prompts for every case and search for truth keys, factor names, rationale text and `generator` values | unit | 0 matches across all prompts | S-1 |
+| V-6 | Full run, killed once at ~50% and resumed | integration | 4,500 unique keys; 0 duplicates; error rows ≤ 2%; every row has a non-empty model_version; wall time recorded | S-3 |
+| V-7 | Ledger tests + fake run with a $0.01 cap + final ledger totals | unit | BudgetExceeded raised before the cap is passed; unpriced model refused; final totals ≤ $22 Google and ≤ $4 DeepSeek | S-1 |
+| V-8 | Owner labels 60 run-0 notes (20 per contestant, blind to grader output); grader + cross-grader run on the same 60 | eval | Report shows κ with 95% bootstrap CI, overall and per contestant, for both graders. If gemini_pro κ < 0.6, the note-quality section uses human labels and says so | S-4 |
+| V-9 | Stats known-answer tests: case-clustered bootstrap on 60 cases with 45 correct (identical across runs) gives bounds within 0.03 of the Wilson interval from statsmodels' `proportion_confint(method="wilson")`; paired bootstrap on synthetic data with a true difference of 0.10 gives a CI containing 0.10; flip rate on a constructed 3-case example equals 1/3; κ on a constructed table equals the hand-computed value | unit | All pass | S-5 |
+| V-10 | `bench report` run twice; CI job regenerates and diffs | integration | Byte-identical output; CI fails when the committed report differs from a regeneration | S-5 |
+| V-11 | S-1 report review against D-9 | manual | Report lists per-model accuracy on 30 cases and the D-9 outcome (proceed / harden / investigate) is recorded in PROGRESS.md | S-1 |
+| V-12 | Open the HF dataset, repo and write-up in a private browser window | manual | All load without login; HF has 100 cases + SOP + card with task, generation, labeling, factors and a limits section naming the five limits in FR-5; every number in the write-up appears in `report/results.md` | S-6 |
+| V-13 | After S-1, Cloud Billing → Credits for My Billing Account 1 | manual | Gemini usage is drawn from the credits (allow up to 24 h for billing lag); if not, D-4 is revisited before S-3 | S-1 |
+
+**Worked examples** (fixtures for V-1; review date 2026-12-01):
+- **W-1.** Customer Tomasz Wrenley, born 1974-03-11, Polish, lives in Gdansk, Poland. E1 (2024-05-02) says "Tomasz Wrenley, 50, of Gdansk, Poland" was charged with money laundering. → E1 MATCH, risk-relevant → **ESCALATE**.
+- **W-2.** Customer Ana Lucia Ferreira, born 1988-07-20, Brazilian, lives in Porto Alegre. E1 (2025-02-10) says "Ana Lúcia Ferreira, 61, of Porto Alegre" was convicted of fraud. → E1 NO_MATCH (age 61 vs 36), risk-relevant → **CLEAR**.
+- **W-3.** Customer Viktor Halloran, born 1969-01-05, Irish, lives in Cork. E1 (2022-09-14) says "Cork developer Victor Halloran" was charged with bribery, with no age given. E2 (2024-03-03) says the charges were dropped. → E1 and E2 INSUFFICIENT, neither risk-relevant → **CLEAR**.
+
+### 9.4 Quality gates and regression
+A slice is done when:
+- `ruff` is clean
+- `pytest -q` passes in fake mode (in CI and locally)
+- its V-IDs pass, with evidence pasted in the PR (command output, or report excerpts for manual checks)
+
+Paid checks (S-1, S-3, S-4) run only on the Razer under WSL2 and are reported separately from CI. The regression suite is V-1, V-5, V-7, V-9 and V-10.
+
+### 9.5 Resume protocol for multi-session work
+`PROGRESS.md` in the repo records the current slice, V-IDs passed (with evidence links), ledger totals, the D-9 outcome and blockers. A new session reads, in order: this PRD → PROGRESS.md → `git log` → `pytest -q`. A slice is done only when its V-IDs pass.
+
+## 10. Engineering workflow (GitHub)
+- **Repository and layout:** new repo `namesake-bench` under the owner's GitHub; Hugging Face dataset `namesake-v1`. It's private until S-6, then public (A-4). Default branch `main`. Folders: `bench/`, `tests/`, `config/`, `data/`, `results/`, `grades/`, `labels/`, `ledger/`, `report/`, `docs/PRD.md` (this file), `PROGRESS.md`. One command each to install (`uv sync`), test (`pytest -q`) and run (`bench <stage>`).
+- **Branches and pull requests:** one short-lived branch per slice (`s1-end-to-end`, `s2-dataset`, …). PRs into `main` list their FR/V IDs and evidence. Squash merge, conventional commits.
+- **Branch protection / rulesets:** `main` requires the CI check to pass; no force-push. No reviewer requirement (solo).
+- **CI (GitHub Actions):** one workflow on push/PR running `ruff`, `pytest -q` with `BENCH_FAKE=1`, and the report-staleness diff (V-10). Target under 5 minutes. No secrets in CI.
+- **CD and environments:** N/A — there's no deployment. Publication is the manual S-6.
+- **Secrets and configuration:** the DeepSeek key in local `.env`, Vertex via gcloud ADC, both only in the Razer's WSL2 environment. Prices and model IDs live in `config/models.yaml` (not secret).
+- **Issues and tracking:** optional — PROGRESS.md is the tracker.
+- **Releases and versioning:** tag `v0.1.0` at S-6. The HF dataset revision is tagged `v1`. Code is MIT-licensed; data is CC BY 4.0 (OD-2).
+- **Supply chain and repo hygiene:** Dependabot for pip; GitHub secret scanning and push protection on (verify availability on the plan, A-4).
+- **How coding agents work here:** `AGENTS.md` and `CLAUDE.md` point to `docs/PRD.md` and `PROGRESS.md`. One slice per branch; evidence goes in the PR; §5.5 contracts change only through a PRD revision.
+
+## 11. Release, operations, and ownership
+- **Rollout:** repo private → S-5 report reviewed by the owner → HF dataset public → repo public → write-up live → application sent.
+- **Migration rehearsal:** N/A.
+- **Rollback or recovery:** if an error is found after publishing, set the HF dataset to private or push a corrected revision. Add a dated correction note to the card and the write-up. Never silently edit v1.
+- **Rollback triggers:** any label error found after publication, or any write-up number not present in the report.
+- **Monitoring and alerting:** a Cloud Billing budget alert at $25 on the credited account; the DeepSeek balance alert turned on.
+- **Runbook:**
+  - FM-5 (budget): stop, read the ledger, and decide whether to raise the cap.
+  - FM-7 (provider errors): rerun the same command to resume.
+  - FM-8 (credits not applied): pause S-3 and revisit D-4.
+  - Laptop sleep, crash or WSL shutdown mid-run: set Windows power to never sleep while plugged in during S-3, then rerun the same command; FR-7 resumes without duplicates.
+- **Feedback loop:** reader issues on GitHub/HF are triaged by the owner into a v1.1 PRD revision.
+
+| Consequential decision | Owner / decider |
+|---|---|
+| Scope, models, budget caps, D-9 outcome | Claude (decisions delegated by Sankalp Rajeev on 2026-12-14) |
+| Go/no-go to publish (S-6) | Sankalp Rajeev |
+
+## 12. Risks, assumptions, and open decisions
+
+### 12.1 Risks
+| Risk | Likelihood | Impact | Mitigation | Owner |
+|---|---|---|---|---|
+| Owner's labeling time (60 cases + 60 notes, ~2.5 h) slips the schedule | M | M | Readable hand-check view generated in S-2; notes labeled while S-3 runs | Sankalp |
+| Results are unremarkable (all models similar) | M | L | A null result with tight CIs is still publishable; per-factor failures carry the story | Sankalp |
+| Scope creep from "Later" items | M | M | §3.6 Later list; add only via PRD revision | Sankalp |
+
+### 12.2 Assumptions
+| ID | Assumption | Why we believe it | If wrong | Validate by (and what blocks checking now) |
+|---|---|---|---|---|
+| A-1 | Google credits cover Gemini calls made through Vertex AI on My Billing Account 1 | The credit is described as usable for AI Studio, Agent Platform and any Google Cloud product | Real charges; switch access path | V-13 in S-1 (needs a first billed call) |
+| A-2 | All three contestants can return schema-valid JSON reliably | All support structured output or JSON mode | High parse failures dominate results | S-1 parse-failure rate |
+| A-3 | The full run fits the caps | §5.8 estimate | Reduce to 3 runs or drop the grader cross-check | S-1 cost extrapolation |
+| A-4 | Secret scanning and push protection are available on the owner's GitHub plan for this repo | Available for public repos | Rely on `.gitignore` and a pre-commit check until the repo is public | S-0 |
+| A-5 | Gemini thinking/output settings left at provider defaults are acceptable as "default behavior" | D-8 | Variance attributed to settings | Record settings per row; state in card |
+
+### 12.3 Open decisions
+| ID | Question | Recommendation | Decider | Needed by | Blocks readiness | Status |
+|---|---|---|---|---|---|---|
+| OD-1 | Which exact contestants (pinned IDs)? | Decided: gemini_flash (current GA Flash), gemini_pro (current top-tier Gemini), deepseek_flash (V4.1-Flash-1214); grader gemini_pro; cross-grader deepseek_flash. Exact IDs and prices are filled into config in S-1. | Claude (delegated) | Before S-1 paid calls | no | Resolved |
+| OD-2 | Licenses | Decided: code MIT; data CC BY 4.0 | Claude (delegated) | S-6 | no | Resolved |
+
+## 13. Review log
+| ID | Reviewer | Severity | Section | Evidence | Proposed change | Disposition |
+|---|---|---|---|---|---|---|
+| F-1 | self-check | Major | §5.5 SOP step 1 | Precedence between NO_MATCH, MATCH and INSUFFICIENT and the meaning of "age" were implicit | State the order and completed-years age | Fixed (r2) |
+| F-2 | self-check | Major | §4.1 FR-4, D-6, V-9 | Wilson CIs assume independent trials, but 5 runs of one case are correlated | Case-clustered bootstrap for all accuracy CIs; V-9 compares it to Wilson in the identical-runs case | Fixed (r2) |
+| F-3 | self-check | Major | §4.1 FR-4 | "Escalation recall" and "clear rate" were undefined | Define both | Fixed (r2) |
+| F-4 | self-check | Major | §4.1 FR-3 | Unclear whether the grader scores only the 60 validation notes or all notes | Grade all 900 run-0 notes; validate on 60 | Fixed (r2) |
+| F-5 | self-check | Minor | §5.5 | SOP step 2(c) is ambiguous if a resolution article were about a different person | Generator constraint added under the case contract | Fixed (r2) |
+| F-6 | self-check | Minor | whole doc | 435 lines exceeds the ~250-line Short guideline | Kept: the embedded contracts, SOP and worked examples are what make it self-contained | Declined |
+
+## 14. Change log
+| Revision | Date | Change | Review impact |
+|---|---|---|---|
+| r1 | 2026-12-14 | First draft | Review pending |
+| r2 | 2026-12-14 | Self-check fixes F-1 to F-5 (SOP precedence, bootstrap CIs, metric definitions, grader scope, generator constraint) | Self-check only |
+| r3 | 2026-12-14 | Named the project Namesake (D-10); resolved OD-1 and OD-2 under delegated authority; added KYBench as prior work with a no-"first"-claim requirement in FR-5; A-4 narrowed to secret scanning | Self-check only; no requirement removed |
+| r4 | 2026-12-14 | Execution environment moved to WSL2 on the Razer (D-11): §3.5, NFR-2, §5.2 ledger path, §9.4, §10 secrets, runbook entry for sleep/crash | Self-check only; no requirement or contract changed |
+
+## 15. Handoff
+Not filled — the PRD is not yet Approved.
