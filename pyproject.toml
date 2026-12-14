@@ -5,7 +5,12 @@ description = "Namesake v0: an adverse-media alert triage benchmark for LLMs"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "google-genai>=1.0",
+    "jsonschema>=4.20",
+    "openai>=1.50",
+    "pyyaml>=6",
+]
 
 [project.scripts]
 bench = "bench.cli:main"
@@ -29,6 +34,7 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["E501"]  # line length is enforced by `ruff format`; long string literals are allowed
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

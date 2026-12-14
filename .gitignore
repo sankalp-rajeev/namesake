@@ -37,3 +37,4 @@ Thumbs.db
 
 # Ledger lock files (the ledger JSONL itself is committed)
 ledger/*.lock
+.fake/

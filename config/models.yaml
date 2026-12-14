@@ -1,0 +1,27 @@
+# Contestants and graders (PRD §5.5 Config, OD-1). Prices are USD per 1M tokens; output
+# prices include thinking tokens. A model with a null price is refused by the ledger (NFR-1).
+#
+# STATUS: PROPOSED, awaiting owner confirmation before any paid call. Prices are left null
+# on purpose until then; the proposed values are in the comments.
+models:
+  gemini_flash:
+    provider: vertex
+    model_id: gemini-3.8-flash          # proposed
+    price_in: null                      # proposed 1.50
+    price_out: null                     # proposed 7.50
+    bucket: google
+    max_output_tokens: null             # proposed 32768
+  gemini_pro:
+    provider: vertex
+    model_id: gemini-4-argon            # proposed
+    price_in: null                      # proposed 4.00
+    price_out: null                     # proposed 20.00
+    bucket: google
+    max_output_tokens: null             # proposed 32768
+  deepseek_flash:
+    provider: deepseek
+    model_id: deepseek-flash            # proposed (alias; serves DeepSeek-V4.1-Flash-1214)
+    price_in: null                      # proposed 0.30 (peak, cache miss)
+    price_out: null                     # proposed 1.20 (peak)
+    bucket: deepseek
+    max_output_tokens: null             # proposed 32768

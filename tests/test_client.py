@@ -1,0 +1,117 @@
+"""Client: fake mode, FR-6 retries/backoff/timeout, FR-8 parsing, ledger accounting."""
+
+import asyncio
+
+import pytest
+
+from bench.client import MAX_RETRIES, Client, parse_response
+from bench.client.providers import FakeProvider
+from bench.config import ModelSpec
+from bench.ledger import Ledger
+from bench.schema import RESPONSE_SCHEMA
+
+SPEC = ModelSpec("m", "fake", "fake-1", 1.0, 1.0, "google", max_output_tokens=100)
+USER = 'Case file (JSON):\n{"evidence": [{"evidence_id": "E1"}, {"evidence_id": "E2"}]}'
+
+
+def make(tmp_path, script=None, timeout_s=120.0):
+    sleeps: list[float] = []
+
+    async def fake_sleep(s):
+        sleeps.append(s)
+
+    led = Ledger(tmp_path / "l.jsonl", {"google": 10.0})
+    provider = FakeProvider(script, hang_s=5)
+    client = Client(
+        {"m": SPEC},
+        led,
+        fake=True,
+        providers={"fake": provider},
+        sleep=fake_sleep,
+        timeout_s=timeout_s,
+        jitter_seed=1,
+    )
+    return client, provider, led, sleeps
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_fake_output_is_deterministic_and_schema_valid(tmp_path):
+    client, _, led, _ = make(tmp_path)
+    a = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    b = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    led.close()
+    assert a.text == b.text and a.parsed == b.parsed
+    assert a.parse_error is None and a.error is None
+    assert [x["evidence_id"] for x in a.parsed["articles"]] == ["E1", "E2"]
+    assert a.model_version == "fake:fake-1"
+
+
+def test_transient_errors_retry_with_exponential_backoff_then_succeed(tmp_path):
+    client, provider, led, sleeps = make(tmp_path, {"m": ["transient", "transient", "ok"]})
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    led.close()
+    assert comp.error is None and comp.parsed is not None
+    assert len(provider.calls) == 3
+    assert len(sleeps) == 2
+    assert 2.0 <= sleeps[0] < 3.0 and 4.0 <= sleeps[1] < 5.0  # base 2s, doubling, + jitter < 1s
+
+
+def test_gives_up_after_four_retries_and_records_error_row(tmp_path):
+    client, provider, led, sleeps = make(tmp_path, {"m": ["transient"] * 10})
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    led.close()
+    assert len(provider.calls) == MAX_RETRIES + 1 == 5
+    assert comp.error is not None and comp.parsed is None and comp.text is None
+    assert comp.model_version == "fake-1"  # requested ID recorded even without a response
+    assert len(sleeps) == 4
+
+
+def test_permanent_error_is_not_retried(tmp_path):
+    client, provider, led, _ = make(tmp_path, {"m": ["permanent"]})
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    led.close()
+    assert len(provider.calls) == 1 and "400" in comp.error
+
+
+def test_timeout_is_retried_and_charged_at_reservation(tmp_path):
+    client, provider, led, _ = make(tmp_path, {"m": ["hang", "ok"]}, timeout_s=0.05)
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    spent = led.spent("google")
+    led.close()
+    assert comp.error is None and len(provider.calls) == 2
+    assert spent > comp.input_tokens * 1e-6  # the timed-out attempt was charged conservatively
+
+
+def test_garbage_output_is_a_parse_error_not_an_error(tmp_path):
+    client, _, led, _ = make(tmp_path, {"m": ["garbage"]})
+    comp = run(client.complete("m", "sys", USER, RESPONSE_SCHEMA))
+    led.close()
+    assert (
+        comp.error is None and comp.parsed is None and comp.parse_error.startswith("invalid JSON")
+    )
+
+
+@pytest.mark.parametrize(
+    "text,ok",
+    [
+        ('{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x"}', True),
+        (
+            '```json\n{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x"}\n```',
+            True,
+        ),
+        ('{"articles": [], "decision": "MAYBE", "cited_evidence": [], "case_note": "x"}', False),
+        ('{"articles": [], "decision": "CLEAR", "cited_evidence": []}', False),
+        (
+            '{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x", "extra": 1}',
+            False,
+        ),
+        ("   ", False),
+        ('Sure! {"decision": "CLEAR"}', False),
+    ],
+)
+def test_parse_response(text, ok):
+    parsed, err = parse_response(text, RESPONSE_SCHEMA)
+    assert (parsed is not None) == ok and (err is None) == ok
