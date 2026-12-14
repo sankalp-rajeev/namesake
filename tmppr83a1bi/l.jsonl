@@ -1,2 +1,0 @@
-{"bucket": "google", "cost_usd": 20.5}
-{"ts": "2026-12-14T20:40:26+00:00", "model_key": "gemini_pro", "model_id": "gemini-4-argon", "bucket": "google", "purpose": "contestant", "ref": null, "input_tokens": 4000, "output_tokens": 131072, "cost_usd": 2.63744, "estimated": false, "error": null}

@@ -122,3 +122,4 @@ Built on `s1-end-to-end`, which was rebased onto `origin/main` f5a0926 after S-0
 
   None of the options fits the Google cap. DeepSeek: $3.11 of $4.00 (78%), fits.
 - **D-9:** harden (see above). **V-11 passes:** per-model accuracy is reported and the D-9 outcome is recorded here.
+- **PR #3 review fix:** the branch had committed 25 files in 8 `tmp*/` directories at the repo root. They came from verification-workflow probe scripts that called `tempfile.mkdtemp(dir=".")` while running from the repo root; the `git add -A` in 6fd1e65 picked them up. No repo test creates them: the suite leaves 0 `tmp*` entries. Fix: removed the directories, added `tmp*/` to `.gitignore`, and added a session guard in `tests/conftest.py` that fails the run if the repo root holds any `tmp*` entry after the suite (checked by planting a stray directory, which made the run exit 1).
