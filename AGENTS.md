@@ -1,6 +1,6 @@
 # AGENTS.md — instructions for coding agents
 
-**Source of truth:** [docs/PRD.md](docs/PRD.md) (approved r5, hash `eaa13b0c3f77`).
+**Source of truth:** [docs/PRD.md](docs/PRD.md) (approved r6, hash `038a70cc27fe`).
 **Current state:** [PROGRESS.md](PROGRESS.md). Handoff notes: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Start of every session
@@ -21,7 +21,7 @@ Read in this order (PRD §9.5):
 - If your PR changes any report input (data/cases, results/, grades/, labels/, ledger/), run `uv run bench report` and commit the regenerated report/ files; CI fails otherwise.
 - All people, companies and outlets in the data are fictional (D-3).
 - Secrets live only in `.env` (git-ignored) and gcloud ADC. Never print or commit them.
-- Run everything under `~/` in WSL2, never `/mnt/c` (D-11).
+- Run everything, including every paid call, on the owner's ROG laptop (native Ubuntu), the machine named in D-11. The ledger keeps its historical name `ledger/razer-wsl.jsonl`.
 
 ## Commands
 - Install: `uv sync`
@@ -29,4 +29,4 @@ Read in this order (PRD §9.5):
 - Test: `BENCH_FAKE=1 uv run pytest -q`
 - Run a stage: `uv run bench <gen|run|grade|report|publish>`
 
-On the owner's Razer/WSL2 the shell sources ROS Jazzy, whose `PYTHONPATH` (Python 3.12 site-packages) breaks pytest and can shadow packages in the 3.11 venv. Prefix local commands with `env -u PYTHONPATH`, e.g. `env -u PYTHONPATH BENCH_FAKE=1 uv run pytest -q`.
+On the owner's ROG the shell sets `PYTHONPATH=/usr/lib/python3/dist-packages`, which can shadow packages in the 3.11 venv. Prefix local commands with `env -u PYTHONPATH`, e.g. `env -u PYTHONPATH BENCH_FAKE=1 uv run pytest -q`.

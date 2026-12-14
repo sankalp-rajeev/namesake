@@ -3,7 +3,7 @@
 Spec: docs/PRD.md r6 (hash `038a70cc27fe`, approved 2026-12-14, [PR #9](https://github.com/sankalp-rajeev/namesake/pull/9); r5 was `eaa13b0c3f77`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-2: hardened dataset** (branch `s2-dataset`, stacked on PR #9's r6 commit until #9 merges). gen-0.3.0 (the r6 D-9 adjustment) is built. V-14 attempt 2 **failed again (all 60/60)**, so per V-14 the build proceeded and the saturation is recorded. The 300-case dataset `data/cases/cases_v1.jsonl` is built with LLM prose (V-2, V-3 pass). **Waiting on the owner: the V-4 hand-check** (`labels/cases_handcheck_60.md` → `labels/cases_handcheck_60.csv`). S-3's paid run stays on hold until V-4 and V-13 pass; its preflight now prices from `results/s2_calibration2/`.
+**S-2: hardened dataset** (branch `s2-dataset`, on main after PR #9 merged). gen-0.3.0 (the r6 D-9 adjustment) is built. V-14 attempt 2 **failed again (all 60/60)**, so per V-14 the build proceeded and the saturation is recorded. The 300-case dataset `data/cases/cases_v1.jsonl` is built with LLM prose (V-2, V-3 pass). **Waiting on the owner: the V-4 hand-check** (`labels/cases_handcheck_60.md` → `labels/cases_handcheck_60.csv`). S-3's paid run stays on hold until V-4 and V-13 pass; its preflight now prices from `results/s2_calibration2/`.
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
@@ -38,13 +38,13 @@ Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 1,235 rows:
 - **Repo name:** the GitHub repo is `sankalp-rajeev/namesake`, not `namesake-bench` (PRD §10, D-10). The owner created it that way. Cosmetic only.
 - **Repo visibility:** §10 says private until S-6. The repo was created public, and on 2026-12-14 the owner chose to keep it public. As a result, the PRD, code and S-1 data are visible before S-6. Upside: secret scanning and push protection are on (A-4 holds), and branch protection is available.
 - **Dependabot ecosystem:** §10 says "Dependabot for pip". `.github/dependabot.yml` uses the `uv` ecosystem, which reads `uv.lock`, plus `github-actions`.
-- **Stacked branch:** `s2-dataset` is rebased onto `origin/docs-prd-r6` (main + the r6 PRD commit, PR #9), because S-2 needs the r6 SOP text. When PR #9 merges, rebase onto main and the r6 commit drops out of PR #8's diff.
+- **Stacked branch (resolved):** `s2-dataset` was stacked on PR #9's r6 commit until #9 merged as ce40915; it is now rebased onto main.
 - **Local PYTHONPATH:** the ROG's shell sets `PYTHONPATH=/usr/lib/python3/dist-packages`, so keep the `env -u PYTHONPATH` prefix there too. The Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
 - **V-13:** in Cloud Billing → Credits for My Billing Account 1, check that the S-1 Gemini usage (project `namesake-bench-3011`, about $0.57 at list price, 2026-12-14 20:5x UTC) is drawn from the credits. Allow up to 24 h for billing lag. If it isn't, revisit D-4 before S-3. While there, compare the billed Gemini 4 Argon output tokens with the ledger: about 207/call, only about 20 of them reported as thinking.
 - **V-4 (owner):** read `labels/cases_handcheck_60.md` (60 stratified cases from `data/cases/cases_v1.jsonl`, truth hidden in a fold-out per case) and fill `agree` (y/n) and `comment` in `labels/cases_handcheck_60.csv`. Any disagreement → labeler fix, rebuild, recheck.
-- **PR #9 (r6 PRD):** merge it, then rebase `s2-dataset` onto main. AGENTS.md and docs/HANDOFF.md still cite r5 and the Razer; update them with or after #9.
+- **PR #9 (r6 PRD):** merged as ce40915; `s2-dataset` is rebased onto main and AGENTS.md cites r6 and the ROG. docs/HANDOFF.md still cites r5 and the Razer.
 - Paid S-3 requires S-2 merged with V-4 (60/60), V-13 and explicit owner approval.
 
 ## Log
