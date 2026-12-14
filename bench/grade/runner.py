@@ -1,13 +1,34 @@
-"""Grade run 0 with Gemini Pro and cross-grade only the human sample (FR-3, D-7)."""
+"""Grade run 0 with the configured grader and cross-grade only the human sample (FR-3, D-7)."""
 
 import fcntl
 import json
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
 from bench.grade.review import CONTESTANTS, PER_MODEL, NoteKey, write_review
 from bench.grade.rubric import RESPONSE_SCHEMA, RUBRIC_VERSION, score
 from bench.run.prompt import build_grade_prompt
+
+GRADER_CONFIG = Path(__file__).resolve().parents[2] / "config/grader.toml"
+CROSS_GRADER = "deepseek_flash"
+REQUESTED_TEMPERATURE = 0
+
+# Verified for the configured Gemini models and DeepSeek's default thinking mode.
+# Recheck the provider docs before changing model IDs or thinking settings.
+EFFECTIVE_TEMPERATURE = {
+    "gemini_pro": "ignored",
+    "gemini_flash": "ignored",
+    CROSS_GRADER: "ignored",
+}
+
+
+def load_grader_key(path: Path) -> str:
+    with path.open("rb") as f:
+        key = tomllib.load(f).get("grader_key")
+    if not isinstance(key, str) or key not in EFFECTIVE_TEMPERATURE or key == CROSS_GRADER:
+        raise ValueError(f"invalid primary grader_key in {path}: {key!r}")
+    return key
 
 
 def rows(path: Path) -> Iterator[dict]:
@@ -67,7 +88,22 @@ async def grade_one(client, grader: str, key: NoteKey, case: dict, note: dict | 
         version, cost = None, 0.0
     else:
         system, user = build_grade_prompt(case, note)
-        response = await client.complete(grader, system, user, RESPONSE_SCHEMA, purpose="grader")
+        # The ledger includes the grader key. Use its ref to identify the exact
+        # submission and record sampling behavior without extending §5.5 grade rows.
+        ref = (
+            f"{key[0]}/{key[1]}/r{key[2]}/{RUBRIC_VERSION}"
+            f"/requested_temperature={REQUESTED_TEMPERATURE}"
+            f"/temperature={EFFECTIVE_TEMPERATURE[grader]}"
+        )
+        response = await client.complete(
+            grader,
+            system,
+            user,
+            RESPONSE_SCHEMA,
+            temperature=REQUESTED_TEMPERATURE,
+            purpose="grader",
+            ref=ref,
+        )
         criteria, overall, error = score(response.parsed, response.error or response.parse_error)
         version, cost = response.model_version, response.cost_usd
     return {
@@ -85,8 +121,15 @@ async def grade_one(client, grader: str, key: NoteKey, case: dict, note: dict | 
 
 
 async def grade_all(
-    client, cases_path: Path, results_dir: Path, grades_dir: Path, labels_dir: Path
-):
+    client,
+    cases_path: Path,
+    results_dir: Path,
+    grades_dir: Path,
+    labels_dir: Path,
+    *,
+    grader_config: Path = GRADER_CONFIG,
+) -> None:
+    grader_key = load_grader_key(grader_config) if client is not None else None
     cases, notes = load_inputs(cases_path, results_dir)
     # Don't freeze the sample while S-3 is still producing run 0.
     if len(cases) >= PER_MODEL and len(notes) == len(cases) * len(CONTESTANTS):
@@ -99,7 +142,7 @@ async def grade_all(
     if client is None:  # --labels-only does not reserve the ledger during S-3.
         return
     grades_dir.mkdir(parents=True, exist_ok=True)
-    for grader, keys in (("gemini_pro", sorted(notes)), ("deepseek_flash", sample)):
+    for grader, keys in ((grader_key, sorted(notes)), (CROSS_GRADER, sample)):
         if not keys:
             continue
         path = grades_dir / f"{grader}.jsonl"

@@ -12,10 +12,18 @@ import pytest
 from bench import cli
 from bench.grade.review import CONTESTANTS, HEADER, sample
 from bench.grade.rubric import CRITERIA, RESPONSE_SCHEMA, score
-from bench.grade.runner import grade_all, grade_one, load_inputs, rows
+from bench.grade.runner import (
+    GRADER_CONFIG,
+    grade_all,
+    grade_one,
+    load_grader_key,
+    load_inputs,
+    rows,
+)
 from bench.run.prompt import build_grade_prompt, sop_text
 
 YES = dict.fromkeys(CRITERIA, True)
+PRIMARY = load_grader_key(GRADER_CONFIG)
 
 
 def test_rubric():
@@ -110,9 +118,10 @@ class Spy:
         self.interrupt_after = interrupt_after
 
     async def complete(
-        self, model_key, system, user, response_schema, temperature=None, *, purpose
+        self, model_key, system, user, response_schema, temperature=None, *, purpose, ref
     ):
-        assert purpose == "grader" and temperature is None
+        assert purpose == "grader" and temperature == 0
+        assert ref.endswith("/r0/r1/requested_temperature=0/temperature=ignored")
         assert response_schema == RESPONSE_SCHEMA
         assert sop_text() in system and "r1" in system
         assert all(name in system for name in CRITERIA)
@@ -166,7 +175,7 @@ def test_full_grading_and_blind_sample(tmp_path):
     _, _, grades, labels = paths
     spy = Spy()
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {"gemini_pro": 900, "deepseek_flash": 60}
+    assert spy.calls == {PRIMARY: 900, "deepseek_flash": 60}
     with (labels / "notes_human_60.csv").open() as f:
         reader = csv.DictReader(f)
         assert reader.fieldnames == HEADER
@@ -177,7 +186,7 @@ def test_full_grading_and_blind_sample(tmp_path):
         (model, decision): 10 for model in CONTESTANTS for decision in ("CLEAR", "ESCALATE")
     }
     assert list(map(key, sheet)) == sample(cases, dict(reversed(notes.items())))
-    for grader, expected in (("gemini_pro", set(notes)), ("deepseek_flash", set(map(key, sheet)))):
+    for grader, expected in ((PRIMARY, set(notes)), ("deepseek_flash", set(map(key, sheet)))):
         results = list(rows(grades / f"{grader}.jsonl"))
         assert len(results) == len(expected) == spy.calls[grader]
         assert set(map(key, results)) == expected
@@ -209,7 +218,7 @@ def test_interruption_resume_and_preserve_human_work(tmp_path):
     spy = Spy(interrupt_after=99)
     with pytest.raises(RuntimeError, match="interrupted"):
         asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {"gemini_pro": 90, "deepseek_flash": 9}
+    assert spy.calls == {PRIMARY: 90, "deepseek_flash": 9}
     sheet = labels / "notes_human_60.csv"
     view = labels / "notes_view.md"
     sheet.write_text(sheet.read_text().replace("0,,", "0,FAIL,check", 1))
@@ -261,7 +270,7 @@ def test_cli_fake_only(tmp_path, monkeypatch):
     assert not grades.exists()
     monkeypatch.setenv("BENCH_FAKE", "1")
     assert cli.main(args) == 0
-    assert len(list(rows(grades / "gemini_pro.jsonl"))) == 90
+    assert len(list(rows(grades / f"{PRIMARY}.jsonl"))) == 90
     assert len(list(rows(grades / "deepseek_flash.jsonl"))) == 60
 
 
@@ -290,8 +299,8 @@ def test_missing_response_has_error_and_no_raw_text_reaches_grader(tmp_path):
     path.write_text("".join(json.dumps(r) + "\n" for r in data))
     spy = Spy()
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {"gemini_pro": 89, "deepseek_flash": 60}
-    primary = list(rows(grades / "gemini_pro.jsonl"))
+    assert spy.calls == {PRIMARY: 89, "deepseek_flash": 60}
+    primary = list(rows(grades / f"{PRIMARY}.jsonl"))
     assert len(primary) == 90
     missing = next(row for row in primary if key(row) == key(data[0]))
     assert missing["overall"] == "FAIL" and missing["error"] and missing["cost_usd"] == 0
@@ -307,10 +316,55 @@ def test_incomplete_run_0_defers_sampling_and_duplicate_inputs_fail(tmp_path):
     path.write_text("".join(data[1:]))
     spy = Spy()
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {"gemini_pro": 89} and not labels.exists()
+    assert spy.calls == {PRIMARY: 89} and not labels.exists()
     path.write_text("".join(data))
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {"gemini_pro": 90, "deepseek_flash": 60}
+    assert spy.calls == {PRIMARY: 90, "deepseek_flash": 60}
     path.write_text("".join(data) + data[0])
     with pytest.raises(ValueError, match="duplicate"):
         asyncio.run(grade_all(spy, *paths))
+
+
+@pytest.mark.parametrize("primary", ["gemini_pro", "gemini_flash"])
+def test_grader_config_and_per_grade_temperature(tmp_path, monkeypatch, primary):
+    cases, results, grades, labels = inputs(tmp_path)
+    config = tmp_path / "grader.toml"
+    config.write_text(f'grader_key = "{primary}"\n')
+    monkeypatch.setenv("BENCH_FAKE", "1")
+    args = [
+        "grade",
+        "--grader-config",
+        str(config),
+        "--cases",
+        str(cases),
+        "--results-dir",
+        str(results),
+        "--grades-dir",
+        str(grades),
+        "--labels-dir",
+        str(labels),
+    ]
+    assert cli.main(args) == 0
+    assert cli.main(args) == 0
+    calls = list(rows(grades / "fake-ledger.log"))
+    assert Counter(call["model_key"] for call in calls) == {primary: 90, "deepseek_flash": 60}
+    for grader in (primary, "deepseek_flash"):
+        assert {call["ref"] for call in calls if call["model_key"] == grader} == {
+            f"{r['case_id']}/{r['model_key']}/r{r['run_idx']}/{r['rubric_version']}"
+            "/requested_temperature=0/temperature=ignored"
+            for r in rows(grades / f"{grader}.jsonl")
+        }
+    with (labels / "notes_human_60.csv").open() as f:
+        assert set(map(key, csv.DictReader(f))) == set(
+            map(key, rows(grades / "deepseek_flash.jsonl"))
+        )
+
+
+@pytest.mark.parametrize("primary", ["unknown", "deepseek_flash", "../bad"])
+def test_bad_grader_config_fails_before_calls(tmp_path, primary):
+    config = tmp_path / "grader.toml"
+    config.write_text(f'grader_key = "{primary}"\n')
+    spy = Spy()
+    with pytest.raises(ValueError, match="grader_key"):
+        asyncio.run(grade_all(spy, *inputs(tmp_path), grader_config=config))
+    assert not spy.calls
