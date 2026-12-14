@@ -241,6 +241,71 @@ def test_preflight_uses_measured_tokens_for_remaining_spend(tmp_path):
         assert ledger.spent("google") == 54 and not provider.calls
 
 
+def test_preflight_prefers_hardened_measurements_and_logs_source(tmp_path, monkeypatch):
+    from bench.config import load_models
+    from bench.run import preflight
+
+    models = load_models()
+    cases = [b.case for b in generate(5)]
+    provider = FakeProvider()
+    s1 = tmp_path / "results/s1"
+    s2 = tmp_path / "results/s2_calibration"
+    monkeypatch.setattr(preflight, "S1_RESULTS", s1)
+    monkeypatch.setattr(preflight, "S2_RESULTS", s2)
+    s1.mkdir(parents=True)
+    row = {
+        "model_key": "gemini_pro",
+        "model_version": models["gemini_pro"].model_id,
+        "run_idx": 0,
+        "error": None,
+        "input_tokens": 1000,
+        "output_tokens": 300,
+    }
+    (s1 / "gemini_pro.jsonl").write_text(json.dumps(row) + "\n")
+
+    with Ledger(tmp_path / "ledger.jsonl", {"google": 0.50}) as ledger:
+        client = Client(models, ledger, fake=True, providers={"fake": provider})
+        logs = []
+
+        def run(out):
+            return asyncio.run(
+                run_all(
+                    cases, ["gemini_pro"], 1, client, tmp_path / out, concurrency=1, log=logs.append
+                )
+            )
+
+        # S-1 fits with one worst-case hold. The same keys exceed the cap on V-14.
+        assert run("fallback").written == 5
+        assert any("S-1" in line and str(s1) in line for line in logs)
+        assert any("projection google: $0.0500" in line for line in logs)
+        logs.clear()
+        s2.mkdir()
+        row.update(input_tokens=2500, output_tokens=2500)
+        (s2 / "gemini_pro.jsonl").write_text(json.dumps(row) + "\n")
+        assert run("hardened").budget_exceeded
+        assert any("V-14" in line and str(s2) in line for line in logs)
+        assert any("projection google: $0.3000" in line for line in logs)
+        assert len(provider.calls) == 5
+
+
+def test_preflight_does_not_mix_partial_calibration_with_s1(tmp_path, monkeypatch):
+    import pytest
+
+    from bench.config import load_models
+    from bench.run import preflight
+
+    monkeypatch.setattr(preflight, "S2_RESULTS", tmp_path)
+    (tmp_path / "gemini_flash.jsonl").touch()
+    provider = FakeProvider()
+    with Ledger(tmp_path / "ledger.log", {"google": 55}) as ledger:
+        client = Client(load_models(), ledger, fake=True, providers={"fake": provider})
+        with pytest.raises(ValueError, match="no usable token measurements for gemini_pro"):
+            asyncio.run(
+                run_all([next(generate(1)).case], ["gemini_pro"], 1, client, tmp_path / "out")
+            )
+    assert not provider.calls
+
+
 def test_resume_refuses_duplicate_rows_or_changed_settings(tmp_path):
     import pytest
 
