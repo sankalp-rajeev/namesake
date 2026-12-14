@@ -7,6 +7,7 @@ import pytest
 
 from bench.analysis.s1_report import d9_outcome, render, wilson
 from bench.config import Budget, ModelSpec
+from bench.run.prompt import PROMPT_VERSION
 
 
 def test_wilson_known_value():
@@ -60,7 +61,7 @@ def _write(tmp_path):
             "model_key": "m",
             "model_version": "v1",
             "run_idx": 0,
-            "prompt_version": "p1",
+            "prompt_version": PROMPT_VERSION,
             "temperature": None,
             "started_at": "t",
             "latency_ms": 1000,
@@ -157,3 +158,12 @@ def test_projection_options_known_answer(tmp_path):
     assert "| (a) as specified: S-3 standard; grader gemini_pro | $24.75 | $66.00 | $39.60 |" in a
     assert "| (b) gemini_flash as primary grader | $24.75 | $66.00 | $14.85 |" in a
     assert "| (c) Vertex Batch pricing for S-3; grader gemini_pro | $12.38 | $33.00 | $39.60 |" in a
+
+
+def test_v14_gate():
+    from bench.analysis.s1_report import v14_gate
+
+    assert "**PASS**" in v14_gate({"a": 0.95, "b": 0.50})
+    assert "**FAIL**" in v14_gate({"a": 0.96, "b": 0.70})
+    assert "**FAIL**" in v14_gate({"a": 0.90, "b": 0.49})
+    assert "INCOMPLETE" in v14_gate({"a": math.nan, "b": 0.6})

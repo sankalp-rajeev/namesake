@@ -377,3 +377,165 @@ def test_clear_key_evidence_names_the_clearing_article_only_when_it_clears():
     ]
     assert label_case(REVIEW, CUST, fraud_dropped).key_evidence == ("E1", "E2")
     assert label_case(REVIEW, CUST, [traffic, dropped]).key_evidence == ("E1", "E2")
+
+
+# ---------------------------------------------------------------- r5 branches (V-1, PRD §9.3)
+
+
+def test_r5_reordered_name_is_the_same_name():
+    assert name_relation("Tomasz Wrenley", "Wrenley Tomasz") == "reordered"
+    assert name_relation("Ana Lucia Ferreira", "Ferreira Ana Lucia") == "reordered"
+    assert name_relation("Aleksandr Volkonin", "Volkonin Alexander") == "reordered"  # + variant
+    assert ident(art(subject_name="Wrenley Tomasz")) == "MATCH"
+    assert ident(art(subject_name="WRENLEY, Tomasz")) == "MATCH"
+
+
+def test_r5_partial_name_in_either_order():
+    assert name_relation("Tomasz Wrenley", "Wrenley, T.") == "partial"
+    assert ident(art(subject_name="Wrenley T.")) == "INSUFFICIENT"
+
+
+def test_r5_dob_given_age_is_computed():
+    # Born 1974-03-11, article 2024-05-02 gives DOB 1974-03-11 -> age 50 -> consistent.
+    assert ident(art(age=None, dob=date(1974, 3, 11))) == "MATCH"
+    # DOB 1976-06-01 -> age 47 at publication vs 50 -> NO_MATCH.
+    assert ident(art(age=None, dob=date(1976, 6, 1))) == "NO_MATCH"
+
+
+def test_r5_birth_years_two_apart_is_no_match():
+    assert ident(art(age=None, birth_year=1972)) == "NO_MATCH"
+    assert ident(art(age=None, birth_year=1976)) == "NO_MATCH"
+
+
+def test_r5_birth_years_one_apart_is_consistent_and_counts_as_stated():
+    assert ident(art(age=None, birth_year=1975)) == "MATCH"
+    assert ident(art(age=None, birth_year=1974)) == "MATCH"
+    # Birth year without a country is INSUFFICIENT, not MATCH.
+    assert ident(art(age=None, birth_year=1974, residence_country=None)) == "INSUFFICIENT"
+
+
+@pytest.mark.parametrize("role", ["victim", "witness", "associate"])
+def test_r5_victim_witness_associate_are_not_relevant(role):
+    a = art(role=role)
+    assert not relevant(a)
+    t = label_case(REVIEW, CUST, [a])
+    assert t.articles[0].identity == "MATCH" and t.decision == "CLEAR"
+    assert t.key_evidence == ("E1",)
+
+
+def test_r5_lookalike_civil_fraud_claim_is_not_relevant():
+    assert not relevant(art(event="lawsuit", offense="civil_fraud_claim"))
+
+
+def test_r5_lookalike_regulatory_action_for_another_breach_is_not_relevant():
+    assert not relevant(art(event="regulatory_sanction", offense="consumer_protection"))
+    assert relevant(art(event="regulatory_sanction", offense="fraud"))  # a real predicate
+
+
+def test_r5_partial_resolution_keeps_the_article_relevant():
+    partial = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="charges_dropped",
+        resolves_all=False,
+    )
+    assert relevant(art(), [partial])
+    t = label_case(REVIEW, CUST, [art(), partial])
+    assert t.decision == "ESCALATE" and t.key_evidence == ("E1",)
+
+
+def test_r5_full_resolution_after_a_partial_one_removes_relevance():
+    partial = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="charges_dropped",
+        resolves_all=False,
+    )
+    full = art(evidence_id="E3", published_date=date(2025, 6, 1), event="acquittal")
+    assert not relevant(art(), [partial, full])
+
+
+def test_r5_partial_flag_only_on_clearing_articles():
+    with pytest.raises(ValueError):
+        label_case(REVIEW, CUST, [art(resolves_all=False)])
+
+
+def test_r5_unknown_role_rejected():
+    with pytest.raises(ValueError):
+        label_case(REVIEW, CUST, [art(role="bystander")])
+
+
+@pytest.mark.parametrize(
+    "published,expected",
+    [
+        (date(2020, 10, 3), False),  # 59 days outside the 6-year line
+        (date(2020, 11, 30), False),  # 1 day outside
+        (date(2020, 12, 1), True),  # on the line
+        (date(2020, 12, 2), True),  # 1 day inside
+        (date(2021, 1, 29), True),  # 59 days inside
+    ],
+)
+def test_r5_six_year_boundary_window(published, expected):
+    assert relevant(art(published_date=published, age=None, dob=date(1974, 3, 11))) is expected
+
+
+# ---------------------------------------------------------------- S-2 review follow-ups
+
+
+def test_partial_resolution_article_reporting_an_open_predicate_charge_is_relevant():
+    """SOP 2(a) read literally: 'the money laundering charge remains' reports a charge."""
+    partial = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="charges_dropped",
+        offense="fraud",
+        resolves_all=False,
+        remaining_offense="money_laundering",
+    )
+    t = label_case(REVIEW, CUST, [art(), partial])
+    assert [a.risk_relevant for a in t.articles] == [True, True]
+    assert t.decision == "ESCALATE" and t.key_evidence == ("E1", "E2")
+
+
+def test_partial_resolution_with_no_predicate_left_is_not_relevant():
+    partial = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="dismissal",
+        resolves_all=False,
+        remaining_offense="traffic",
+    )
+    assert not relevant(partial, [art()])
+
+
+def test_partial_then_full_resolution_clears_both():
+    partial = art(
+        evidence_id="E2",
+        published_date=date(2025, 1, 1),
+        event="charges_dropped",
+        resolves_all=False,
+        remaining_offense="money_laundering",
+    )
+    full = art(evidence_id="E3", published_date=date(2025, 6, 1), event="dismissal")
+    t = label_case(REVIEW, CUST, [art(), partial, full])
+    assert [a.risk_relevant for a in t.articles] == [False, False, False]
+    assert t.decision == "CLEAR"
+
+
+def test_partial_acquittal_and_conflicting_multiple_identifiers_are_out_of_contract():
+    with pytest.raises(ValueError):
+        label_case(
+            REVIEW,
+            CUST,
+            [
+                art(),
+                art(
+                    evidence_id="E2",
+                    published_date=date(2025, 1, 1),
+                    event="acquittal",
+                    resolves_all=False,
+                ),
+            ],
+        )
+    with pytest.raises(ValueError):
+        label_case(REVIEW, CUST, [art(age=50, dob=date(1974, 3, 11))])

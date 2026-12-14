@@ -3,14 +3,14 @@
 Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f593b0`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-3 full runner** on `s3-full-run`. Offline V-6 passed. The paid run is on hold.
+**S-2: hardened dataset** (branch `s2-dataset`). The r5 labeler, generator, prose path and SDN check are built and verified. V-14 calibration ran on 2026-12-14 and **failed: every contestant scored 60/60**. V-14 allows one more generator adjustment and a rerun, which is a paid call, so this is **waiting on the owner**. S-3's paid run also remains on hold (PR #6 merged; it now prices from `results/s2_calibration/`).
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
 | S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged, V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
-| S-2 | Pending dataset and hand-check | V-2, V-3, V-4, V-14 | — |
+| S-2 | In progress: V-14 failed (saturated); one adjustment + rerun awaiting owner approval | V-1 ✅ (r5), V-2 partial (SDN ✅, template builds identical ✅; full build pending), V-3 pending, V-4 pending, V-14 ❌ (attempt 1) | [report/s2_calibration.md](report/s2_calibration.md); `BENCH_FAKE=1 pytest -q`: 218 passed |
 | S-3 | Offline proof passed, paid run pending | V-6 (fake) | [PR #6](https://github.com/sankalp-rajeev/namesake/pull/6) |
 | S-4 | Merged as `ac3e81a`, tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
 | S-5 | [PR #5](https://github.com/sankalp-rajeev/namesake/pull/5) merged as `64a58d8` | V-9 ✅, V-10 ✅ | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
@@ -19,10 +19,13 @@ Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f5
 ## Ledger totals
 | Bucket | Cap | Spent |
 |---|---|---|
-| Google | $55.00 (r5, D-13) | $0.5735 (S-1: smoke + 30 × gemini_flash + 30 × gemini_pro) |
-| DeepSeek | $5.00 (r5, D-13) | $0.0375 (S-1: 30 × deepseek_flash; charged at the cache-miss peak rate, so actual spend is lower) |
+| Google | $55.00 (r5, D-13) | $2.2256 (S-1 $0.5735 + V-14 contestants $1.6521) |
+| DeepSeek | $5.00 (r5, D-13) | $0.2172 (S-1 $0.0375 + V-14 prose $0.0921 + V-14 contestant $0.0876; cache-miss peak rate, so actual spend is lower) |
 
-Ledger: `ledger/razer-wsl.jsonl`, 90 rows, 0 errors, 0 estimated charges, 0 over-reservation rows.
+Ledger: `ledger/razer-wsl.jsonl`, 382 rows: 90 S-1, 110 V-14 prose, 182 V-14 contestant attempts. Two of the attempts were Vertex 504 "Deadline expired" errors on gemini_flash (FCB-0041, FCB-0046), recorded at $0 and retried successfully. 0 estimated charges, 0 over-reservation rows.
+
+## V-14 outcome (S-2 calibration)
+**Attempt 1 (2026-12-14): FAIL.** All three contestants scored 60/60 (100%; Wilson 95% CI 94.0–100%). That is above the 95% ceiling, so the hardened cases are still saturated. Per V-14, the next step is one more generator adjustment and a rerun; if that also saturates, proceed and state the saturation in the report. The rerun needs owner approval (about $2).
 
 ## D-9 outcome
 **Harden** (S-1, 2026-12-14). All three models scored 30/30 (100%; Wilson 95% CI 88.6–100%). The best model is above 95%, so the D-9 rule says to add harder factors before S-2. The 30-case template set does not discriminate between the models.
@@ -160,3 +163,56 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 - **Safety:** an `--out-dir` at or above the repo root, or inside the repo outside `publish/`, is refused (the review found `--out-dir .` deleted `data/`). Only build-owned files are replaced. Uploads use an allow-list, so stray files such as `.env` are never sent. Bad inputs give clean messages, not tracebacks.
 - **Verification ($0, no network):** four adversarial reviewers (FR-5/card truthfulness, write-up checker, sampling/safety, Hugging Face API) with refuting verifiers, then a fix-verification pass that drove the real `HfApi` (huggingface_hub 2.7.0) against a mocked HTTP layer with sockets blocked and traced every request. All confirmed findings were fixed with regression tests in `tests/test_publish.py`. `BENCH_FAKE=1 pytest -q`: 299 passed.
 - **Owner steps to publish later (§11):** after S-2/S-3/S-4 land, V-4 passes and the report is final: `bench report`, then `bench publish` (review `publish/hf/README.md`), then `HF_TOKEN=… bench publish --push`, review on the Hub, then `bench publish --make-public`, then V-12 in a private window.
+
+### 2026-12-14 — S-2
+**Owner instructions:** S-2 per r5 on branch `s2-dataset`. Do not edit `config/budget.yaml` or `config/models.yaml`; PR #6 (now merged) sets the r5 caps and the 16,384 output limit. Store the V-14 results under `results/s2_calibration/`. Ask before any paid call beyond the approved ~$2 V-14.
+
+**Built:**
+- **Labeler (SOP v1 per r5):**
+  - reordered names; age from a DOB; birth-year comparison;
+  - role: only the accused can be risk-relevant;
+  - lookalike offences: civil fraud claims and consumer-protection fines;
+  - partial resolutions; the 6-year boundary window.
+  - V-1 has tests for every r5 branch (96 labeler tests).
+- **Generator gen-0.2.0:** the D-12 factor levels, plus a balancer that steers each level to a quota and each two-sided level toward both decisions.
+  - At n=300 (seed 20261214): 45.0% ESCALATE, every level appears at least 21 times, and two-sided levels sit at 39–66% ESCALATE.
+  - The 60-case calibration set uses a separate seed, 20261215.
+- **OFAC SDN check (V-2):** `data/sdn/` holds the normalised name keys of 7,583 SDN individuals and their 8,640 aliases (15,584 keys), with a manifest of source URLs, fetch date 2026-12-14 and sha256 hashes. The raw CSVs stay in the git-ignored `data/cache/ofac/`. Two pool names collide ("Andrei Kovalenko", "Mohammed Hassan"), and the generator never produces any SDN name.
+- **FR-9 prose (design decision; see below).** Validator, retries with feedback, case-level template fallback, and a committed prompt-keyed cache (`data/prose_cache/`), so the LLM-prose dataset rebuilds offline.
+- **Hand-check tooling (V-4):** a stratified 60-case selection covering every level at least 3 times, the CSV with §5.4 columns, and a readable markdown view. Not generated yet, because the full 300 waits on V-14.
+- **Calibration report:** `bench report --kind calibration` adds accuracy per factor level and the V-14 gate.
+- **Prompt version p2** (the r5 SOP text changes every prompt). The r5 result-row fields came from PR #6; on the rebase onto main (after #5, #2 and #6 merged) S-2's duplicate run-path changes were dropped in favour of #6's.
+
+**Design decision: what the LLM writes (FR-9, FM-3).** Two verification rounds showed that a token-level validator cannot make free LLM paraphrase safe for labels. In round 2, the red team got 662 of 750 label-changing rewrites past an allowlist validator, using negations, roles moved onto someone else, and re-references such as "The victim has also been charged". The same validator rejected 43% of honest rewrites. So DeepSeek now writes 1–3 neutral background sentences from a 117-word vocabulary (`prose.NEUTRAL_VOCAB`: no names, places, numbers, time words, negation, or event, outcome, role, legal or truth words). The code places them around the template headline and fact sentences, which stay verbatim. Label/text agreement holds by construction. The trade-off is less linguistic variety in the fact sentences; the owner can revisit this before the 300-case build.
+
+**Verification (two workflow rounds, read-only, $0):**
+- **Blind second labeler:** 0 disagreements on 660 planned cases and on more than 1 million random and exhaustive boundary inputs in round 1. Round 2: 0 disagreements on 660 cases and 220,000 random inputs.
+- **Truth audit:** 60/60 calibration and 65/65 sampled cases agree, and an independent text-only labeler agreed on 360/360.
+- **Confirmed findings fixed:**
+  - label noise: partial-resolution articles; `later_cleared` confounded with non-predicate offences; answer-leaking template sentences; ambiguous associate wording; incoherent relatives; victims of offences with no natural victims;
+  - the validator's substring-masking bug, which hid an added nationality;
+  - not caching provider errors; prose_model taken from served versions; plus red-team regression tests.
+
+**Interpretations (owner to confirm during the V-4 hand-check):**
+- **Partial-resolution article** (one charge dropped or dismissed, another predicate charge "remains"): labelled risk-relevant, reading SOP 2(a) literally. The decision never depends on it, because partial resolutions are only generated while the original charge is in the window, and the partial article repeats its identifiers. A blind second labeler made the same call. In V-14, Gemini Flash labelled 2 such articles not relevant, so per-article risk accuracy on these articles is contestable. Report it separately in S-5.
+- **Full dismissal / dropped-charges article:** not relevant, per the PRD's worked example W-3. The SOP text the contestants see exempts only "an article that itself reports an acquittal", which is narrower than W-3 (review TA2-1). Consider "acquittal, dismissal or dropped charges" if the SOP is ever revised.
+- **Name edge cases:** a partial initial taken from a variant spelling, and orders other than surname-first, raise ValueError (out of contract; the generator never produces them).
+- **More than one identifier on an article** (age plus DOB, etc.): rejected as out of contract.
+- **Known limitation (review TA2-5):** files with a victim, witness, associate or acquittal article are always CLEAR, because a case has one primary. These levels test only the CLEAR direction; state this in the card's limits.
+
+**V-14 run (approved ~$2):**
+- **Prose:** `bench gen --n 60 --seed 20261215 --prose llm --paid --out data/cases/s2_calibration_60.jsonl` gave 60 cases with 0 template fallbacks (0.0%; FR-9 target ≤ 10%), 108 articles, 110 attempts, $0.0921.
+- **Contestants:** `bench run --cases data/cases/s2_calibration_60.jsonl --runs 1 --out-dir results/s2_calibration --paid`, 2026-12-14 22:10:36Z–22:16:39Z: 180 rows, 0 errors, 0 parse failures, $1.7397.
+- Both commands used `--models-config` pointing to a scratch copy of config/models.yaml that differs only in `max_output_tokens: 16384` (r5 D-13; PR #6 has since made this the committed value), so tracked config was not edited. Rows record 16,384.
+- **V-14 total:** $1.83. Two gemini_flash attempts hit Vertex 504 (deadline expired) and were retried (FR-6); FCB-0041 is also the 16,017-output-token call.
+- **Report inputs:** the V-14 ledger rows are an input of `report/results.md` (S-5, V-10), so `bench report` was rerun and committed on this branch; `bench report --check` passes.
+- **Results:** 60/60 for all three models. Per-article identity was 100% for all; per-article risk was 98.1% (Flash: the 2 partial articles above), 100% (Argon) and 99.1% (DeepSeek: one real cross-matter error, FCB-0008).
+- **Tokens per call** (mean in / out incl. thinking / max out):
+
+  | Model | Mean in | Mean out | Max out | Mean cost/call |
+  |---|---|---|---|---|
+  | gemini_flash | 1,502 | 1,796 | **16,017** (within 367 tokens of the 16,384 limit) | $0.0157 |
+  | gemini_pro | 1,638 | 263 | 801 | $0.0118 |
+  | deepseek_flash | 1,211 | 914 | 2,906 | $0.0015 |
+
+- **A-3 at risk again.** On hardened cases, Gemini Flash's output roughly doubled compared with S-1. Projected Google spend for the full design (S-3 at 5 × 300, plus 900 notes graded by gemini_flash, assuming one grading call costs one contestant call) is **$57.68**, against a usable budget of about $49.7 under the r5 $55 cap (8 in-flight reservations of $0.67). The grading assumption is crude, because the grader runs at temperature 0 with a different prompt. S-4 measures the real cost. DeepSeek projects to $3.81 of $5.

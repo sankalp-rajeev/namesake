@@ -15,7 +15,7 @@ Every confidence interval is a 95% percentile bootstrap, resampling cases (case-
 | Grades: gemini_flash | `grades/gemini_flash.jsonl` | missing (file not found) | 0 | — |
 | Grades: deepseek_flash | `grades/deepseek_flash.jsonl` | missing (file not found) | 0 | — |
 | Human note labels | `labels/notes_human_60.csv` | missing (file not found) | 0 | — |
-| Cost ledger | `ledger/razer-wsl.jsonl` | ok | 90 | `f5b4b5bfe947` |
+| Cost ledger | `ledger/razer-wsl.jsonl` | ok | 382 | `3d1eb3f8c8bb` |
 
 ## Dataset
 
@@ -154,8 +154,8 @@ From the cost ledger (NFR-1). Every paid call, including prose and grading.
 
 | Bucket | Cap | Spent | Share of cap | Calls | By purpose |
 |---|---|---|---|---|---|
-| deepseek | $5.00 | $0.0375 | 0.7% | 30 | contestant $0.0375 |
-| google | $55.00 | $0.5735 | 1.0% | 60 | contestant $0.5735 |
+| deepseek | $5.00 | $0.2172 | 4.3% | 200 | contestant $0.1251, prose $0.0921 |
+| google | $55.00 | $2.23 | 4.0% | 182 | contestant $2.23 |
 
 ## Data checks
 

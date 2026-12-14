@@ -46,3 +46,4 @@ tmp*/
 
 # S-6 build output (bench publish); rebuilt from committed files, never committed
 /publish/
+data/cache/

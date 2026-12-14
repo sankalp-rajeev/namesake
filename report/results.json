@@ -93,8 +93,8 @@
       "path": "ledger/razer-wsl.jsonl",
       "status": "ok",
       "detail": "",
-      "sha256": "f5b4b5bfe9478948acda9a0d121df591d0f3a1d5247da7638337cbbe17dd28f7",
-      "records": 90,
+      "sha256": "3d1eb3f8c8bb2af76cc0594bcbd92632019cf488211a53d168f4864d224d8528",
+      "records": 382,
       "skipped": 0
     }
   },
@@ -1169,31 +1169,32 @@
     "buckets": {
       "deepseek": {
         "cap_usd": 5.0,
-        "spent_usd": 0.037475,
-        "share_of_cap": 0.007495,
+        "spent_usd": 0.21716,
+        "share_of_cap": 0.043432,
         "within_cap": true,
-        "calls": 30,
+        "calls": 200,
         "estimated_rows": 0,
         "by_purpose": {
-          "contestant": 0.037475
+          "contestant": 0.125104,
+          "prose": 0.092056
         },
         "by_model": {
-          "deepseek_flash": 0.037475
+          "deepseek_flash": 0.21716
         }
       },
       "google": {
         "cap_usd": 55.0,
-        "spent_usd": 0.573521,
-        "share_of_cap": 0.010428,
+        "spent_usd": 2.225594,
+        "share_of_cap": 0.040465,
         "within_cap": true,
-        "calls": 60,
+        "calls": 182,
         "estimated_rows": 0,
         "by_purpose": {
-          "contestant": 0.573521
+          "contestant": 2.225594
         },
         "by_model": {
-          "gemini_flash": 0.276297,
-          "gemini_pro": 0.297224
+          "gemini_flash": 1.219537,
+          "gemini_pro": 1.006056
         }
       }
     }

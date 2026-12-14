@@ -77,14 +77,16 @@ CASE_SCHEMA: dict = _obj(
         ),
         "factors": _obj(
             {
-                "name_form": {"enum": ["exact", "transliteration", "partial"]},
+                "name_form": {"enum": ["exact", "transliteration", "reordered", "partial"]},
                 "name_commonness": {"enum": ["common", "rare"]},
                 "identity_condition": {
                     "enum": ["match", "dob_conflict", "country_conflict", "missing_identifiers"]
                 },
-                "offense": {"enum": ["predicate", "non_predicate", "none"]},
-                "recency": {"enum": ["current", "stale"]},
-                "resolution": {"enum": ["none", "later_cleared"]},
+                "identifier_form": {"enum": ["age", "dob", "birth_year", "none"]},
+                "subject_role": {"enum": ["accused", "victim", "witness", "associate"]},
+                "offense": {"enum": ["predicate", "lookalike", "non_predicate", "none"]},
+                "recency": {"enum": ["current", "boundary", "stale"]},
+                "resolution": {"enum": ["none", "later_cleared", "partial"]},
                 "distractor": {"enum": ["none", "same_name_other_person"]},
             }
         ),

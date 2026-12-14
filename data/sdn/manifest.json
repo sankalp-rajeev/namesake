@@ -1,0 +1,15 @@
+{
+  "sources": {
+    "sdn.csv": "https://www.treasury.gov/ofac/downloads/sdn.csv",
+    "alt.csv": "https://www.treasury.gov/ofac/downloads/alt.csv"
+  },
+  "fetched": "2026-12-14",
+  "sha256": {
+    "sdn.csv": "0393a01e5c3a4470fab761c0707e05af266e221f2156116590315b33be69b579",
+    "alt.csv": "3403eb8de4b8e0d1918925252483a036666594c95b37494d778670b1851264b2"
+  },
+  "individuals": 7583,
+  "individual_aliases": 8640,
+  "name_keys": 15584,
+  "keys_sha256": "5b177121af2330fb2137329bd7c62bb8b63b16c61231f6656e79ea25899dde66"
+}

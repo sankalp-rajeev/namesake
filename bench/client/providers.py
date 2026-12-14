@@ -245,6 +245,24 @@ class FakeProvider:
             raise PermanentError("fake 400")
         if behaviour == "hang":
             await asyncio.sleep(self.hang_s)
+        if "after" in (schema or {}).get("properties", {}):  # prose request: neutral context
+            text = json.dumps(
+                {
+                    "before": "",
+                    "middle": "",
+                    "after": "The newspaper will publish further updates as more information "
+                    "becomes available.",
+                }
+            )
+            if behaviour == "garbage":
+                text = "Here is your article about the case."
+            return ProviderResponse(
+                text=text,
+                model_version=f"fake:{spec.model_id}",
+                input_tokens=math.ceil(len(system + user) / 4),
+                output_tokens=math.ceil(len(text) / 4),
+                finish_reason="stop",
+            )
         digest = hashlib.sha256(f"{spec.key}\n{user}".encode()).digest()
         ids = re.findall(r'"evidence_id": "(E\d+)"', user)
         if behaviour == "garbage":

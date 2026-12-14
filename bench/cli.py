@@ -28,16 +28,91 @@ def _stub(stage: str) -> int:
 
 
 def cmd_gen(args: argparse.Namespace) -> int:
-    from bench.gen.build import generate, write_jsonl
+    from bench.gen.build import generate, plan_cases, render_case, write_jsonl
 
-    cases = [b.case for b in generate(args.n, args.seed)]
+    if args.handcheck:
+        return cmd_handcheck(args)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if args.prose == "template":
+        cases = [b.case for b in generate(args.n, args.seed)]
+        write_jsonl(cases, out)
+        n_esc = sum(c["truth"]["decision"] == "ESCALATE" for c in cases)
+        print(
+            f"wrote {len(cases)} cases to {out} ({n_esc} ESCALATE, {len(cases) - n_esc} CLEAR); "
+            "prose: template"
+        )
+        return 0
+
+    from bench.client import Client
+    from bench.config import is_fake, load_budget, load_dotenv, load_models
+    from bench.gen import llm_prose
+    from bench.ledger import BudgetExceeded, Ledger, LedgerBusy
+
+    fake = is_fake()
+    plans = plan_cases(args.n, args.seed)
+    cache_path = ROOT / ".fake" / "prose_cache.jsonl" if fake else llm_prose.CACHE_PATH
+    cache = llm_prose.ProseCache(cache_path)
+    client = ledger = None
+    if args.paid or fake:
+        if not fake:
+            load_dotenv()
+        budget = load_budget(args.budget_config)
+        ledger_path = ROOT / ".fake" / "ledger.jsonl" if fake else budget.ledger_path
+        try:
+            ledger = Ledger(ledger_path, budget.caps)
+        except LedgerBusy as exc:
+            print(f"{exc}; is another bench process running?", file=sys.stderr)
+            return 2
+        client = Client(load_models(args.models_config), ledger, fake=fake)
+    try:
+        results = asyncio.run(llm_prose.write_all(plans, client, cache))
+    except llm_prose.CacheMiss as exc:
+        print(
+            f"prose cache miss ({exc}); rerun with --paid to call {llm_prose.PROSE_MODEL_KEY}",
+            file=sys.stderr,
+        )
+        return 2
+    except BudgetExceeded as exc:
+        print(f"STOPPED: BudgetExceeded: {exc}", file=sys.stderr)
+        return 3
+    finally:
+        if ledger is not None:
+            ledger.close()
+    cases = [render_case(p, r.texts, r.prose_model) for p, r in zip(plans, results, strict=True)]
     write_jsonl(cases, out)
+    fallback = sum(r.fallback for r in results)
     n_esc = sum(c["truth"]["decision"] == "ESCALATE" for c in cases)
+    articles = sum(len(p.drafts) for p in plans)
+    print(f"wrote {len(cases)} cases to {out} ({n_esc} ESCALATE, {len(cases) - n_esc} CLEAR)")
     print(
-        f"wrote {len(cases)} cases to {out} ({n_esc} ESCALATE, {len(cases) - n_esc} CLEAR); "
-        "prose: template (fallback rate 100%)"
+        f"prose: {llm_prose.PROSE_MODEL_KEY} for {len(cases) - fallback} cases, template fallback "
+        f"for {fallback} ({100 * fallback / len(cases):.1f}% of cases; FR-9 target <= 10%); "
+        f"{articles} articles, {sum(r.attempts for r in results)} attempts in total"
+    )
+    for p, r in zip(plans, results, strict=True):
+        if r.fallback:
+            print(f"  fallback FCB-{p.index:04d}: {r.problems[:3]}")
+    return 0
+
+
+def cmd_handcheck(args: argparse.Namespace) -> int:
+    import json
+
+    from bench.gen import handcheck
+
+    src = Path(args.handcheck)
+    cases = [json.loads(x) for x in src.read_text(encoding="utf-8").splitlines() if x.strip()]
+    chosen = handcheck.select(cases, 60)
+    labels = ROOT / "labels"
+    handcheck.write_sheet(chosen, labels / "cases_handcheck_60.csv")
+    view = handcheck.render_view(chosen, src.relative_to(ROOT).as_posix())
+    (labels / "cases_handcheck_60.md").write_text(view, encoding="utf-8", newline="\n")
+    cov = handcheck.coverage(chosen)
+    n_esc = sum(c["truth"]["decision"] == "ESCALATE" for c in chosen)
+    print(
+        f"hand-check: {len(chosen)} cases ({n_esc} ESCALATE); smallest level coverage "
+        f"{min(cov.values())}; wrote labels/cases_handcheck_60.csv and .md"
     )
     return 0
 
@@ -188,8 +263,16 @@ def _cmd_s1_report(args: argparse.Namespace) -> int:
         return 2
     models = load_models(args.models_config)
     keys = [k.strip() for k in (args.models or DEFAULT_MODELS).split(",") if k.strip()]
+    from bench.run.prompt import PROMPT_VERSION
+
     text = render(
-        Path(args.cases), Path(args.results_dir), models, load_budget(args.budget_config), keys
+        Path(args.cases),
+        Path(args.results_dir),
+        models,
+        load_budget(args.budget_config),
+        keys,
+        prompt_version=args.prompt_version or PROMPT_VERSION,
+        kind=args.kind,
     )
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -326,6 +409,15 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--n", type=int, default=300)
     g.add_argument("--seed", type=int, default=20261214)
     g.add_argument("--out", default=str(ROOT / "data/cases/cases_v1.jsonl"))
+    g.add_argument("--prose", choices=("template", "llm"), default="template")
+    g.add_argument(
+        "--handcheck",
+        metavar="CASES_JSONL",
+        help="write the stratified 60-case hand-check sheet and view for these cases",
+    )
+    g.add_argument("--paid", action="store_true", help="allow paid prose calls for cache misses")
+    g.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
+    g.add_argument("--budget-config", default=str(ROOT / "config/budget.yaml"))
     g.set_defaults(func=cmd_gen)
 
     default_models = DEFAULT_MODELS
@@ -363,6 +455,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="write S-1's minimal report instead (needs --cases, --results-dir, --out)",
     )
     rp.add_argument("--out", help="output file for --s1-minimal")
+    rp.add_argument(
+        "--prompt-version",
+        default=None,
+        help="--s1-minimal: rows at this prompt version (default: current)",
+    )
+    rp.add_argument(
+        "--kind",
+        choices=("s1", "calibration"),
+        default="s1",
+        help="--s1-minimal: 's1' (S-1 report) or 'calibration' (V-14 per-factor report)",
+    )
     rp.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
     rp.add_argument("--budget-config", default=str(ROOT / "config/budget.yaml"))
     rp.set_defaults(func=cmd_report)

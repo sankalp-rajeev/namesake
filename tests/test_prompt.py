@@ -30,6 +30,8 @@ PRIVATE_KEYS = [
     "name_form",
     "name_commonness",
     "identity_condition",
+    "identifier_form",
+    "subject_role",
     "offense",
     "recency",
     "resolution",
