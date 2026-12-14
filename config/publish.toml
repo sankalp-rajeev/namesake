@@ -1,0 +1,34 @@
+# `bench publish` (PRD FR-5, §11 rollout). Paths are relative to the repo root.
+# The default is a dry run that builds publish/hf/ locally. Pushing needs --push and
+# HF_TOKEN in the environment, and only the owner pushes (PRD §7.1 human gate).
+
+[dataset]
+repo_id = "srajeev7638/namesake-v1"  # PRD r5 §10
+revision_tag = "v1"  # PRD §10: the HF dataset revision is tagged v1
+license = "cc-by-4.0"  # OD-2
+sample_size = 100  # FR-5
+seed = 20261214
+# Strata: truth decision x this factor (the identity judgement the benchmark is named for).
+stratify_factor = "identity_condition"
+
+[inputs]
+results = "report/results.json"  # the sample is drawn from the case file this was built on
+sop = "data/sop_v1.md"
+handcheck = "labels/cases_handcheck_60.csv"  # V-4: case_id, decision_truth, agree, comment
+handcheck_size = 60
+writeup = "docs/writeup.md"
+writeup_numbers = "report/writeup_numbers.md"
+results_md = "report/results.md"
+
+[writeup]
+# Numbers the write-up may use that are not results (reviewed here, kept short), matched by
+# value or exactly as written (e.g. "70B"). Results themselves must come from
+# report/writeup_numbers.md or report/results.md. Dates such as "April 2026" are not checked.
+extra_numbers = []
+
+[output]
+dir = "publish/hf"
+
+[links]
+repo = "https://github.com/sankalp-rajeev/namesake"
+kybench = "https://labs.taktile.com/benchmarks/kybench"

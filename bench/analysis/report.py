@@ -9,12 +9,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from bench.analysis import figures, metrics, render
+from bench.analysis import figures, metrics, numbers, render
 from bench.analysis.inputs import ReportConfig, load_inputs
 
 # Files this command owns under the output dir: anything else in figures/ (old formats,
 # subfolders) counts as stale. Other files in report/ (e.g. S-1's s1_results.md) are left alone.
-MANAGED_GLOBS = ("results.md", "results.json", "figures/**/*")
+MANAGED_GLOBS = ("results.md", "results.json", "writeup_numbers.md", "figures/**/*")
 
 
 def build(cfg: ReportConfig) -> dict[str, bytes]:
@@ -27,6 +27,7 @@ def build(cfg: ReportConfig) -> dict[str, bytes]:
             json.dumps(results, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
         ).encode("utf-8"),
         "results.md": md.encode("utf-8"),
+        "writeup_numbers.md": numbers.writeup_numbers(results).encode("utf-8"),
     }
     out.update({f"{render.FIG_DIR}/{name}": data for name, data in pngs.items()})
     return out

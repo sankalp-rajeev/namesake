@@ -43,3 +43,7 @@ jobs:
           uv run bench report
           git status --porcelain -- report/
           test -z "$(git status --porcelain -- report/)"
+      # S-6 / V-12: every number in docs/writeup.md must trace to report/results.json
+      # (passes trivially until the write-up exists).
+      - name: Write-up numbers are traceable (bench publish --check-writeup)
+        run: uv run bench publish --check-writeup
