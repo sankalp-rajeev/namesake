@@ -1,0 +1,39 @@
+# Secrets and credentials: never commit (PRD §7 Secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+application_default_credentials.json
+service-account*.json
+*-sa-key.json
+client_secret*.json
+.gcloud/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+
+# Ledger lock files (the ledger JSONL itself is committed)
+ledger/*.lock
