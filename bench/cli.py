@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from bench.config import ROOT
+from bench.grade.command import configure as configure_grade
 
 STAGES: dict[str, str] = {
     "gen": "Generate cases (template prose; LLM prose comes in S-2)",
@@ -205,6 +206,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
     r.add_argument("--budget-config", default=str(ROOT / "config/budget.yaml"))
     r.set_defaults(func=cmd_run)
+
+    configure_grade(sub.choices["grade"])
 
     rp = sub.choices["report"]
     rp.add_argument("--config", help="report config (default: config/report.toml)")

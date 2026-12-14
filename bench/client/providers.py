@@ -234,6 +234,8 @@ class FakeProvider:
         ids = re.findall(r'"evidence_id": "(E\d+)"', user)
         if behaviour == "garbage":
             text = "I think this should be escalated."
+        elif "faithful_to_file" in schema.get("properties", {}):
+            text = json.dumps({name: digest[i] < 224 for i, name in enumerate(schema["required"])})
         else:
             obj = {
                 "articles": [
