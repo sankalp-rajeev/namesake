@@ -18,7 +18,7 @@ from bench.ledger import estimate_input_tokens, max_output_tokens
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.run.runner import load_rows
 
-FULL_RUNS, FULL_CASES = 5, 300  # PRD FR-2
+FULL_RUNS, FULL_CASES = 3, 300  # PRD FR-2 (r6, D-15: 3 runs per case)
 GRADER_KEY, CROSS_GRADER_KEY = "gemini_flash", "deepseek_flash"  # D-7 (r5: gemini_flash grades)
 GRADED_NOTES, CROSS_GRADED_NOTES = 900, 60  # FR-3
 PROSE_ARTICLES_EST = 600  # S-2: ~2 articles per case x 300 cases
@@ -340,7 +340,7 @@ def render(
     out: list[str] = []
     w = out.append
     if calibration:
-        w(f"# Namesake V-14 calibration ({len(cases)} hardened cases, PRD r5)\n")
+        w(f"# Namesake V-14 calibration ({len(cases)} hardened cases, PRD r6)\n")
     else:
         w(f"# Namesake S-1 results ({len(cases)}-case end-to-end slice)\n")
     w(

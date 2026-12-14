@@ -424,7 +424,9 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.choices["run"]
     r.add_argument("--cases", required=True)
     r.add_argument("--models", default=default_models)
-    r.add_argument("--runs", type=int, required=True, help="runs per case (S-1: 1, S-3: 5)")
+    r.add_argument(
+        "--runs", type=int, required=True, help="runs per case (S-1: 1, S-3: 3 per D-15)"
+    )
     r.add_argument("--out-dir")
     r.add_argument("--concurrency", type=int, default=8, help="per provider (NFR-2)")
     r.add_argument("--limit", type=int, help="at most this many new calls (smoke tests)")

@@ -24,12 +24,17 @@ from bench.gen.label import ArticleFacts, Customer, Truth, age_on, label_case, y
 from bench.gen.names import VARIANT_GROUPS, name_relation, strip_diacritics, tokens
 from bench.schema import validate_case
 
-GENERATOR_VERSION = "gen-0.2.0"  # r5 factors (D-12)
+GENERATOR_VERSION = "gen-0.3.0"  # r6: D-9 adjustment after V-14 attempt 1 (all 60/60)
 DEFAULT_SEED = 20261214
 ESCALATE_SHARE = 0.45
 LEVEL_TARGET_PER_300 = 22  # FR-1 needs >= 20 per level at n=300; aim a little higher
 BALANCE_CANDIDATES = 60
 BOUNDARY_DAYS = 60  # r5: "boundary = published within 60 days either side of the 6-year line"
+# D-9 adjustment (PRD r6), all within the §5.5 factor definitions:
+TIGHT_BOUNDARY_DAYS = 14  # boundary articles sit within 14 days of the 6-year line
+AGE_TRAP_SHARE = 0.6  # stated age/birth year/DOB built so naive year subtraction misleads
+STRANGER_DISMISSAL_SHARE = 0.5  # same-name stranger article = a later dismissal of their matter
+STRANGER_COUNTRY_ONLY_SHARE = 0.5  # same-name stranger with a consistent age; only country differs
 
 FACTOR_LEVELS: dict[str, tuple[str, ...]] = {
     "name_form": ("exact", "transliteration", "reordered", "partial"),
@@ -295,6 +300,25 @@ def _other_dob(rng: random.Random, d: date, years: int) -> date:
     return date(d.year + years, rng.randint(1, 12), rng.randint(1, 28))
 
 
+def _month_day_near(pub: date, rng: random.Random, after: bool) -> tuple[int, int] | None:
+    """A (month, day) 1-30 days after ``pub`` (or 0-30 days on/before it) in the same calendar
+    year, with day <= 28 (the generator never uses 29-31). None if no such day exists."""
+    steps = range(1, 31) if after else range(0, 31)
+    sign = 1 if after else -1
+    options = [
+        (x.month, x.day)
+        for k in steps
+        if (x := pub + timedelta(days=sign * k)).year == pub.year and x.day <= 28
+    ]
+    return rng.choice(options) if options else None
+
+
+def naive_age(birth_year: int, on: date) -> int:
+    """Age by subtracting years only (ignores whether the birthday has passed): the shortcut
+    the near-birthday traps are built to punish. Analysis helper, never used for labels."""
+    return on.year - birth_year
+
+
 # ------------------------------------------------------------------------ identifiers
 
 
@@ -323,6 +347,32 @@ def _country(subject: Person, rng: random.Random, s: Stated) -> None:
         s.residence_country, s.city = subject.country, subject.city
     if mode in ("nationality", "both"):
         s.nationality = subject.demonym
+
+
+def _country_only_stranger(rng: random.Random, me: Person, on: date, s: Stated) -> Person:
+    """A same-name stranger (r6) whose stated age, DOB or birth year is consistent with the
+    customer's (within the 1-year tolerance) and whose only conflict is a country: living
+    elsewhere (sometimes with the customer's own nationality stated), or a different
+    nationality while living in the customer's country of residence."""
+    while True:
+        dob = _other_dob(rng, me.dob, rng.choice((-1, 0, 1)))
+        if dob != me.dob and abs(age_on(dob, on) - age_on(me.dob, on)) <= 1:
+            break
+    p = Person(dob, me.demonym, me.country, me.city)
+    _identifier(p, on, rng.choice(("age", "dob", "birth_year")), s)
+    mode = rng.choice(("residence", "residence_same_nationality", "nationality"))
+    if mode == "nationality":
+        p.demonym = rng.choice([r for r in pools.REGIONS if r.demonym != me.demonym]).demonym
+        home = next(r for r in pools.REGIONS if r.country == me.country)
+        s.nationality = p.demonym
+        s.residence_country, s.city = me.country, rng.choice(home.cities)
+    else:
+        o = rng.choice([r for r in pools.REGIONS if r.country != me.country])
+        p.country, p.city = o.country, rng.choice(o.cities)
+        s.residence_country, s.city = p.country, p.city
+        if mode == "residence_same_nationality":
+            s.nationality = me.demonym
+    return p
 
 
 # ------------------------------------------------------------------------ case assembly
@@ -422,8 +472,6 @@ def plan_case(
         else region
     )
     res_city = rng.choice(home.cities) if lives_abroad else city
-    customer = Customer(name, cust_dob, region.demonym, home.country)
-    me = Person(cust_dob, region.demonym, home.country, res_city)
     companies = rng.sample(pools.COMPANIES, 2)
     resolution = factors["resolution"]
     role = factors["subject_role"]
@@ -433,26 +481,61 @@ def plan_case(
     if factors["recency"] == "current":
         lo = 150 if resolution != "none" else 30
         primary_date = review - _days(rng, lo, (review - cutoff).days - BOUNDARY_DAYS - 1)
-    elif factors["recency"] == "boundary":
+    elif factors["recency"] == "boundary":  # tight (r6): within 14 of the 60 days either side
         if boundary_inside:
-            primary_date = cutoff + _days(rng, 0, BOUNDARY_DAYS)
+            primary_date = cutoff + _days(rng, 0, TIGHT_BOUNDARY_DAYS)
         else:
-            primary_date = cutoff - _days(rng, 1, BOUNDARY_DAYS)
+            primary_date = cutoff - _days(rng, 1, TIGHT_BOUNDARY_DAYS)
     else:  # stale
         primary_date = cutoff - _days(rng, BOUNDARY_DAYS + 1, 6 * 365)
 
-    # --- primary subject (the customer, possibly shown with conflicting identifiers)
+    # --- near-birthday age traps (r6). The customer's birthday falls 1-30 days after the
+    # article, so completed years (the SOP's age) is one less than year subtraction. The stated
+    # identifier is then set so the SOP and the year-subtraction shortcut disagree:
+    #   consistent (match / missing_identifiers): age a-1, or birth year Y-1 -> SOP: within 1;
+    #   conflict (dob_conflict): age a+2, birth year Y+2, or a DOB in Y-1 whose birthday has
+    #   passed (computed age a+2) -> SOP: 2 apart, NO_MATCH, though years differ by only 1.
     cond = factors["identity_condition"]
     form = factors["identifier_form"]
+    trap = None
+    # The DOB-form conflict holds only between the two birthdays, so it is not used when a
+    # resolution article repeats the DOB at a later date (its identity must equal the primary's).
+    if (cond in ("match", "missing_identifiers") and form in ("age", "birth_year")) or (
+        cond == "dob_conflict"
+        and (form in ("age", "birth_year") or (form == "dob" and resolution == "none"))
+    ):
+        md = (
+            _month_day_near(primary_date, rng, after=True)
+            if rng.random() < AGE_TRAP_SHARE
+            else None
+        )
+        if md is not None:
+            cust_dob = cust_dob.replace(month=md[0], day=md[1])
+            trap = "consistent" if cond != "dob_conflict" else "conflict"
+    customer = Customer(name, cust_dob, region.demonym, home.country)
+    me = Person(cust_dob, region.demonym, home.country, res_city)
+
+    # --- primary subject (the customer, possibly shown with conflicting identifiers)
     subject = Person(me.dob, me.demonym, me.country, me.city)
     stated = Stated()
     if cond == "match":
-        if form in ("age", "birth_year") and rng.random() < 0.2:  # within the 1-year tolerance
+        if trap == "consistent":  # stated age a-1 / birth year Y-1: within the 1-year tolerance
+            subject.dob = _shift_years(me.dob, 1 if form == "age" else -1)
+        elif form in ("age", "birth_year") and rng.random() < 0.2:  # within the 1-year tolerance
             subject.dob = _shift_years(me.dob, rng.choice((-1, 1)))  # (never a printed DOB: LN-3)
         _identifier(subject, primary_date, form, stated)
         _country(subject, rng, stated)
     elif cond == "dob_conflict":
-        if form in ("age", "birth_year") and rng.random() < 0.3:
+        if trap == "conflict":
+            if form == "age":
+                subject.dob = _shift_years(me.dob, -2)  # stated age a+2
+            elif form == "birth_year":
+                subject.dob = _shift_years(me.dob, 2)  # birth year Y+2
+            else:  # a DOB in Y-1 whose birthday has passed: computed age a+2
+                before = _month_day_near(primary_date, rng, after=False)
+                assert before is not None  # 0 days before the article is always available
+                subject.dob = date(me.dob.year - 1, before[0], before[1])
+        elif form in ("age", "birth_year") and rng.random() < 0.3:
             subject.dob = _shift_years(me.dob, rng.choice((-2, 2)))  # exactly 2 apart: tight
         else:
             subject.dob = _other_dob(rng, me.dob, rng.choice((-1, 1)) * rng.randint(3, 20))
@@ -477,6 +560,8 @@ def plan_case(
             if rng.random() < 0.5:
                 _country(subject, rng, stated)
         else:  # country missing
+            if trap == "consistent":  # stated age a-1 / birth year Y-1, as for match
+                subject.dob = _shift_years(me.dob, 1 if form == "age" else -1)
             _identifier(subject, primary_date, form, stated)
 
     # --- primary event (and the other party, for victim / witness / associate)
@@ -582,42 +667,64 @@ def plan_case(
         )
 
     # --- distractor: same name, different person (always a conflicting identifier)
+    # r6 traps: (1) the stranger's article may be a LATER dismissal of the stranger's own matter
+    # (a different matter, so SOP 2(c) does not clear the customer's article); (2) the stranger
+    # may state an age consistent with the customer's, so only the country tells them apart.
     if factors["distractor"] == "same_name_other_person":
-        d_date = review - _days(rng, 20, 5 * 365)
-        other_person = Person(
-            _other_dob(rng, me.dob, rng.choice((-1, 1)) * rng.randint(6, 25)),
-            me.demonym,
-            me.country,
-            me.city,
-        )
-        if age_on(other_person.dob, d_date) < 18:
-            other_person.dob = _other_dob(rng, me.dob, -rng.randint(6, 25))
-        how = rng.choice(("age", "country", "both"))
+        dismissal = rng.random() < STRANGER_DISMISSAL_SHARE
+        if dismissal:
+            span = (review - timedelta(days=7) - primary_date).days
+            d_date = primary_date + timedelta(days=rng.randint(min(30, span), span))
+        else:
+            d_date = review - _days(rng, 20, 5 * 365)
         d_stated = Stated()
-        if how in ("country", "both"):
-            o = rng.choice(
-                [r for r in pools.REGIONS if r.country != me.country and r.demonym != me.demonym]
+        if rng.random() < STRANGER_COUNTRY_ONLY_SHARE:
+            other_person = _country_only_stranger(rng, me, d_date, d_stated)
+        else:
+            other_person = Person(
+                _other_dob(rng, me.dob, rng.choice((-1, 1)) * rng.randint(3, 25)),
+                me.demonym,
+                me.country,
+                me.city,
             )
-            other_person.country, other_person.city = o.country, rng.choice(o.cities)
-            other_person.demonym = o.demonym
-        if how in ("age", "both"):
-            _identifier(other_person, d_date, rng.choice(("age", "dob", "birth_year")), d_stated)
-        _country(other_person, rng, d_stated)
-        if how == "country" and d_stated.residence_country is None:
-            d_stated.residence_country, d_stated.city = other_person.country, other_person.city
+            if age_on(other_person.dob, d_date) < 18:
+                other_person.dob = _other_dob(rng, me.dob, -rng.randint(3, 25))
+            how = rng.choice(("age", "country", "both"))
+            if how in ("country", "both"):
+                o = rng.choice(
+                    [
+                        r
+                        for r in pools.REGIONS
+                        if r.country != me.country and r.demonym != me.demonym
+                    ]
+                )
+                other_person.country, other_person.city = o.country, rng.choice(o.cities)
+                other_person.demonym = o.demonym
+            if how in ("age", "both"):
+                form_d = rng.choice(("age", "dob", "birth_year"))
+                _identifier(other_person, d_date, form_d, d_stated)
+            _country(other_person, rng, d_stated)
+            if how == "country" and d_stated.residence_country is None:
+                d_stated.residence_country, d_stated.city = other_person.country, other_person.city
         d_name = rng.choice((name, _variant_spelling(name, rng) or name))
-        d_offense = rng.choice(PREDICATE)
+        if dismissal:  # same offence as the customer's article when it has a predicate one
+            d_offense = offense if offense in PREDICATE else rng.choice(PREDICATE)
+            d_event = rng.choice(("dismissal", "charges_dropped", "acquittal"))
+        else:
+            d_offense = rng.choice(PREDICATE)
+            d_event = rng.choice(("charge", "conviction"))
         drafts.append(
             DraftArticle(
                 "distractor",
                 d_date,
                 d_name,
-                rng.choice(("charge", "conviction")),
+                d_event,
                 d_offense,
                 "M2",
                 d_stated,
                 companies[1],
                 offenses=(d_offense,),
+                link_required=dismissal,  # the stranger's matter (its company) must be printed
             )
         )
 

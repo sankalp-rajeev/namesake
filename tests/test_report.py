@@ -92,8 +92,8 @@ def test_report_numbers_and_determinism(tmp_path):
     assert "| m | `m-id` (v1) | 2 | 50.0%" in a  # 1 of 2 decisions right
     assert "100.0% (1/1)" in a and "0.0% (0/1)" in a  # recall, clear rate
     assert (
-        "| google | S-3 contestant m (1,500 calls) | $30.00 | $45.00 |" in a
-    )  # mean $0.02, max $0.03
+        "| google | S-3 contestant m (900 calls) | $18.00 | $27.00 |" in a
+    )  # mean $0.02, max $0.03; 3 runs x 300 (D-15)
 
 
 def test_missing_rows_count_as_wrong_and_flag_incomplete(tmp_path):
@@ -154,10 +154,10 @@ def test_projection_options_known_answer(tmp_path):
         ["gemini_flash", "gemini_pro", "deepseek_flash"],
     )
     # per call: flash 0.0165, pro 0.044, flash batch 0.00825, pro batch 0.022
-    # (a) 1500*0.0165 + 1500*0.044 + 900*0.044 = 24.75 + 66 + 39.6 = 130.35 (+ S-1 rows' cost)
-    assert "| (a) as specified: S-3 standard; grader gemini_pro | $24.75 | $66.00 | $39.60 |" in a
-    assert "| (b) gemini_flash as primary grader | $24.75 | $66.00 | $14.85 |" in a
-    assert "| (c) Vertex Batch pricing for S-3; grader gemini_pro | $12.38 | $33.00 | $39.60 |" in a
+    # (a) 900*0.0165 + 900*0.044 + 900*0.044 = 14.85 + 39.6 + 39.6 (3 runs x 300, D-15)
+    assert "| (a) as specified: S-3 standard; grader gemini_pro | $14.85 | $39.60 | $39.60 |" in a
+    assert "| (b) gemini_flash as primary grader | $14.85 | $39.60 | $14.85 |" in a
+    assert "| (c) Vertex Batch pricing for S-3; grader gemini_pro | $7.43 | $19.80 | $39.60 |" in a
 
 
 def test_v14_gate():

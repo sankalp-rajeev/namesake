@@ -156,6 +156,9 @@ def test_resolution_article_is_same_person_same_matter_and_later(monkeypatch):
         clearing = [f for f in facts if f.event in ("acquittal", "dismissal", "charges_dropped")]
         for c in clearing:
             reports = [f for f in facts if f.matter_id == c.matter_id and f is not c]
+            if c.matter_id == "M2":  # r6 trap: the stranger's own matter, never reported here
+                assert reports == []
+                continue
             assert len(reports) == 1
             assert reports[0].subject_name == c.subject_name
             assert reports[0].published_date < c.published_date
@@ -170,7 +173,8 @@ def test_resolution_article_is_same_person_same_matter_and_later(monkeypatch):
 # ---------------------------------------------------------------- r5 factor levels (D-12)
 
 
-def test_boundary_articles_are_within_60_days_of_the_six_year_line(built):
+def test_boundary_articles_are_within_14_days_of_the_six_year_line(built):
+    """r6 D-9 adjustment: tighter than the 60-day level definition, still inside it."""
     from datetime import date
 
     from bench.gen.label import years_before
@@ -182,7 +186,7 @@ def test_boundary_articles_are_within_60_days_of_the_six_year_line(built):
         primary = next(d for d in b.plan.drafts if d.kind == "primary")
         cutoff = years_before(date.fromisoformat(b.case["review_date"]), 6)
         delta = (primary.published - cutoff).days
-        assert -60 <= delta <= 60
+        assert -build.TIGHT_BOUNDARY_DAYS <= delta <= build.TIGHT_BOUNDARY_DAYS
         assert (delta >= 0) == b.plan.boundary_inside
         n += 1
     assert n >= 20
@@ -284,3 +288,79 @@ def test_two_sided_levels_are_not_decision_proxies(built):
     for kv in build.ESCALATE_FEASIBLE:
         n, e = by[kv]
         assert 0.30 <= e / n <= 0.70, (kv, n, e)
+
+
+# ---------------------------------------------------------------- r6 D-9 adjustment
+
+
+def _primary(b):
+    return next(d for d in b.plan.drafts if d.kind == "primary")
+
+
+def test_near_birthday_traps_split_sop_arithmetic_from_year_subtraction(built):
+    """Stated age / birth year / DOB where the SOP (completed years; birth years compared) and
+    naive year subtraction disagree on whether the identifiers are within 1 year."""
+    from bench.gen.build import naive_age
+    from bench.gen.label import age_on
+
+    traps = Counter()
+    for b in built:
+        d, cust = _primary(b), b.plan.customer
+        s, pub = d.stated, d.published
+        cust_age = age_on(cust.dob, pub)
+        if s.age is not None:
+            sop = abs(s.age - cust_age) <= 1
+            naive = abs(s.age - naive_age(cust.dob.year, pub)) <= 1
+        elif s.birth_year is not None:
+            sop = abs(s.birth_year - cust.dob.year) <= 1
+            naive = abs(naive_age(s.birth_year, pub) - cust_age) <= 1
+        elif s.dob is not None:
+            sop = abs(age_on(s.dob, pub) - cust_age) <= 1
+            naive = abs(s.dob.year - cust.dob.year) <= 1
+        else:
+            continue
+        if sop != naive:
+            traps[("consistent" if sop else "conflict", b.case["truth"]["decision"])] += 1
+    assert traps[("consistent", "ESCALATE")] >= 20  # the shortcut would wrongly clear these
+    assert traps[("conflict", "CLEAR")] >= 20  # the shortcut would match a different person
+
+
+def test_stranger_dismissal_is_later_and_about_another_matter(built):
+    n_escalate = 0
+    for b in built:
+        d = next((x for x in b.plan.drafts if x.kind == "distractor"), None)
+        if d is None or d.event not in ("acquittal", "dismissal", "charges_dropped"):
+            continue
+        p = _primary(b)
+        truth = {a.evidence_id: a for a in b.truth.articles}
+        assert d.published > p.published and d.matter_id == "M2" != p.matter_id
+        assert d.company != p.company and d.link_required
+        assert d.company in next(
+            e["body"] for e in b.case["evidence"] if e["evidence_id"] == d.evidence_id
+        )
+        assert (
+            truth[d.evidence_id].identity == "NO_MATCH" and not truth[d.evidence_id].risk_relevant
+        )
+        if b.case["truth"]["decision"] == "ESCALATE":
+            assert truth[p.evidence_id].risk_relevant  # the stranger's dismissal clears nothing
+            n_escalate += 1
+    assert n_escalate >= 15
+
+
+def test_country_only_strangers_have_consistent_age_and_conflict_only_on_country(built):
+    from bench.gen.label import identity_of
+
+    n = 0
+    for b in built:
+        d = next((x for x in b.plan.drafts if x.kind == "distractor"), None)
+        if d is None:
+            continue
+        s = d.stated
+        if s.age is None and s.dob is None and s.birth_year is None:
+            continue
+        identity, reason = identity_of(b.plan.customer, d.facts())
+        assert identity == "NO_MATCH"
+        if all(k not in reason for k in ("age", "DOB", "birth year")):
+            assert "nationality" in reason or "residence" in reason
+            n += 1
+    assert n >= 40

@@ -14,7 +14,7 @@ from functools import cache
 from bench.config import ROOT
 from bench.grade.rubric import CRITERIA, RUBRIC_VERSION
 
-PROMPT_VERSION = "p2"  # p2: SOP v1 as revised in PRD r5
+PROMPT_VERSION = "p3"  # p3: SOP v1 as revised in PRD r6 (step 2: acquittal/dismissal articles)
 SOP_PATH = ROOT / "data" / "sop_v1.md"
 PUBLIC_FIELDS = ("case_id", "review_date", "customer", "alert", "evidence")
 # Allow-lists at every nesting level: a field added anywhere in the case later never reaches a
