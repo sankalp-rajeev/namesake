@@ -8,7 +8,7 @@ Spec: docs/PRD.md r4 (hash `8a0d40f593b0`, verified with the technical-prd `chec
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
-| S-0 | In progress | V-0 | PR (link added when opened) |
+| S-0 | PR open, CI green; awaiting merge | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass. V-0's "on main" leg confirms on merge |
 | S-1 | Not started | V-1, V-5, V-7, V-11, V-13 | — |
 | S-2 | Not started | V-2, V-3, V-4 | — |
 | S-3 | Not started | V-6 | — |
@@ -32,7 +32,7 @@ Pending (decided after S-1's paid run).
 - **Local PYTHONPATH:** the Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
-- (see the S-0 section below)
+- None for S-0.
 
 ## Log
 ### 2026-12-14 — S-0
@@ -41,3 +41,7 @@ Pending (decided after S-1's paid run).
 - uv + pyproject (Python 3.11 pinned in `.python-version`), ruff, pytest; `bench` entry point with stubbed stages (each exits 2 with "not implemented yet").
 - CI: `.github/workflows/ci.yml` runs ruff (check + format check), then `pytest -q` with `BENCH_FAKE=1`. The report-staleness job (V-10) comes in S-5.
 - AGENTS.md, CLAUDE.md (imports AGENTS.md), .gitignore, .env.example, LICENSE (MIT, OD-2).
+- CI: actions pinned to release SHAs (`setup-uv` publishes no `v10` major tag, so the first run failed to resolve it; fixed).
+- **Branch protection on `main`** (enabled 2026-12-14 through the API): required status check `lint-and-test`, `enforce_admins` on, force-push and deletion blocked, no reviewer requirement (solo, per §10).
+- Secret scanning and push protection: enabled (public repo; A-4 holds).
+- V-0: a fresh clone of `s0-bootstrap` passes `uv sync --locked && ruff check && ruff format --check && BENCH_FAKE=1 pytest -q` (3 passed), and CI passes on PR #1.
