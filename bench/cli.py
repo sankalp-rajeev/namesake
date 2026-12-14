@@ -101,7 +101,7 @@ def cmd_handcheck(args: argparse.Namespace) -> int:
 
     from bench.gen import handcheck
 
-    src = Path(args.handcheck)
+    src = Path(args.handcheck).resolve()  # relative paths are relative to the cwd
     cases = [json.loads(x) for x in src.read_text(encoding="utf-8").splitlines() if x.strip()]
     chosen = handcheck.select(cases, 60)
     labels = ROOT / "labels"

@@ -1,16 +1,16 @@
 # PROGRESS
 
-Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f593b0`). Handoff: docs/HANDOFF.md.
+Spec: docs/PRD.md r6 (hash `038a70cc27fe`, approved 2026-12-14, [PR #9](https://github.com/sankalp-rajeev/namesake/pull/9); r5 was `eaa13b0c3f77`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-2: hardened dataset** (branch `s2-dataset`). The r5 labeler, generator, prose path and SDN check are built and verified. V-14 calibration ran on 2026-12-14 and **failed: every contestant scored 60/60**. V-14 allows one more generator adjustment and a rerun, which is a paid call, so this is **waiting on the owner**. S-3's paid run also remains on hold (PR #6 merged; it now prices from `results/s2_calibration/`).
+**S-2: hardened dataset** (branch `s2-dataset`, stacked on PR #9's r6 commit until #9 merges). gen-0.3.0 (the r6 D-9 adjustment) is built. V-14 attempt 2 **failed again (all 60/60)**, so per V-14 the build proceeded and the saturation is recorded. The 300-case dataset `data/cases/cases_v1.jsonl` is built with LLM prose (V-2, V-3 pass). **Waiting on the owner: the V-4 hand-check** (`labels/cases_handcheck_60.md` → `labels/cases_handcheck_60.csv`). S-3's paid run stays on hold until V-4 and V-13 pass; its preflight now prices from `results/s2_calibration2/`.
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
 | S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged, V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
-| S-2 | In progress: V-14 failed (saturated); one adjustment + rerun awaiting owner approval | V-1 ✅ (r5), V-2 partial (SDN ✅, template builds identical ✅; full build pending), V-3 pending, V-4 pending, V-14 ❌ (attempt 1) | [report/s2_calibration.md](report/s2_calibration.md); `BENCH_FAKE=1 pytest -q`: 218 passed |
+| S-2 | Built; V-4 hand-check with the owner | V-1 ✅ (r6), V-2 ✅, V-3 ✅, V-4 ⏳ (owner), V-14 ❌ twice → proceed and report saturation (r6 D-9) | [report/s2_calibration2.md](report/s2_calibration2.md), [report/s2_calibration.md](report/s2_calibration.md) (attempt 1); [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8); `BENCH_FAKE=1 pytest -q`: 417 passed |
 | S-3 | Offline proof passed, paid run pending | V-6 (fake) | [PR #6](https://github.com/sankalp-rajeev/namesake/pull/6) |
 | S-4 | Merged as `ac3e81a`, tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
 | S-5 | [PR #5](https://github.com/sankalp-rajeev/namesake/pull/5) merged as `64a58d8` | V-9 ✅, V-10 ✅ | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
@@ -19,26 +19,32 @@ Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f5
 ## Ledger totals
 | Bucket | Cap | Spent |
 |---|---|---|
-| Google | $55.00 (r5, D-13) | $2.2256 (S-1 $0.5735 + V-14 contestants $1.6521) |
-| DeepSeek | $5.00 (r5, D-13) | $0.2172 (S-1 $0.0375 + V-14 prose $0.0921 + V-14 contestant $0.0876; cache-miss peak rate, so actual spend is lower) |
+| Google | $55.00 (r5, D-13) | $3.6875 (S-1 $0.5735 + V-14 attempt 1 $1.6521 + V-14 attempt 2 $1.4619) |
+| DeepSeek | $5.00 (r5, D-13) | $0.8768 (S-1 $0.0375 + V-14 attempt 1 $0.1797 + V-14 attempt 2 $0.2024 + 300-case prose $0.4572; cache-miss peak rate, so actual spend is lower) |
 
-Ledger: `ledger/razer-wsl.jsonl`, 382 rows: 90 S-1, 110 V-14 prose, 182 V-14 contestant attempts. Two of the attempts were Vertex 504 "Deadline expired" errors on gemini_flash (FCB-0041, FCB-0046), recorded at $0 and retried successfully. 0 estimated charges, 0 over-reservation rows.
+Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 1,235 rows: 382 from the Razer (S-1 and V-14 attempt 1) and 853 from the ROG (V-14 attempt 2: 119 prose and 191 contestant attempts; 300-case build: 543 prose). Transient errors were recorded at $0 and retried successfully (FR-6): two Vertex 504s in attempt 1, and ten Vertex 429s and one 504 in attempt 2, all on gemini_flash. 0 estimated charges, 0 over-reservation rows.
 
 ## V-14 outcome (S-2 calibration)
-**Attempt 1 (2026-12-14): FAIL.** All three contestants scored 60/60 (100%; Wilson 95% CI 94.0–100%). That is above the 95% ceiling, so the hardened cases are still saturated. Per V-14, the next step is one more generator adjustment and a rerun; if that also saturates, proceed and state the saturation in the report. The rerun needs owner approval (about $2).
+**Attempt 1 (2026-12-14, Razer): FAIL.** All three contestants scored 60/60 (100%; Wilson 95% CI 94.0–100%). That is above the 95% ceiling, so the hardened cases were still saturated.
+
+**Attempt 2 (2026-12-14, ROG; gen-0.3.0, seed 20261216, prompt p3 with the r6 SOP): FAIL.** All three contestants scored 60/60 again (100%; 94.0–100%). Per V-14 and r6 D-9 this was the last adjustment: **proceed, state the saturation in the report, and make the cost comparison between contestants the main result.** Per-factor results: every level 100% for every model ([report/s2_calibration2.md](report/s2_calibration2.md)). Every trap was also judged right article by article: birth-year traps 15/15, age traps 9/9 and stranger dismissals 10/10 for each model. The one article-level miss in 540 was gemini_pro on the single DOB trap (FCB-0059 E1: INSUFFICIENT instead of NO_MATCH, computed ages 43 vs 41), and its decision was still right (the person was a witness).
 
 ## D-9 outcome
 **Harden** (S-1, 2026-12-14). All three models scored 30/30 (100%; Wilson 95% CI 88.6–100%). The best model is above 95%, so the D-9 rule says to add harder factors before S-2. The 30-case template set does not discriminate between the models.
 - PRD r5 approves hardening under D-12 with a 60-case V-14 calibration before the full build.
+- PRD r6 records V-14 attempt 1 (all 60/60) and approves one adjustment (gen-0.3.0) and a rerun. Attempt 2 also saturated, so the D-9 path ends: proceed and report saturation, with cost as the main comparison.
 
 ## Deviations from the PRD (cosmetic or environmental)
 - **Repo name:** the GitHub repo is `sankalp-rajeev/namesake`, not `namesake-bench` (PRD §10, D-10). The owner created it that way. Cosmetic only.
 - **Repo visibility:** §10 says private until S-6. The repo was created public, and on 2026-12-14 the owner chose to keep it public. As a result, the PRD, code and S-1 data are visible before S-6. Upside: secret scanning and push protection are on (A-4 holds), and branch protection is available.
 - **Dependabot ecosystem:** §10 says "Dependabot for pip". `.github/dependabot.yml` uses the `uv` ecosystem, which reads `uv.lock`, plus `github-actions`.
-- **Local PYTHONPATH:** the Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
+- **Stacked branch:** `s2-dataset` is rebased onto `origin/docs-prd-r6` (main + the r6 PRD commit, PR #9), because S-2 needs the r6 SOP text. When PR #9 merges, rebase onto main and the r6 commit drops out of PR #8's diff.
+- **Local PYTHONPATH:** the ROG's shell sets `PYTHONPATH=/usr/lib/python3/dist-packages`, so keep the `env -u PYTHONPATH` prefix there too. The Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
 - **V-13:** in Cloud Billing → Credits for My Billing Account 1, check that the S-1 Gemini usage (project `namesake-bench-3011`, about $0.57 at list price, 2026-12-14 20:5x UTC) is drawn from the credits. Allow up to 24 h for billing lag. If it isn't, revisit D-4 before S-3. While there, compare the billed Gemini 4 Argon output tokens with the ledger: about 207/call, only about 20 of them reported as thinking.
+- **V-4 (owner):** read `labels/cases_handcheck_60.md` (60 stratified cases from `data/cases/cases_v1.jsonl`, truth hidden in a fold-out per case) and fill `agree` (y/n) and `comment` in `labels/cases_handcheck_60.csv`. Any disagreement → labeler fix, rebuild, recheck.
+- **PR #9 (r6 PRD):** merge it, then rebase `s2-dataset` onto main. AGENTS.md and docs/HANDOFF.md still cite r5 and the Razer; update them with or after #9.
 - Paid S-3 requires S-2 merged with V-4 (60/60), V-13 and explicit owner approval.
 
 ## Log
@@ -227,3 +233,28 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 - **Then:** the full 300-case build (seed 20261214; its DeepSeek prose is a paid step, so ask first), `bench gen --handcheck data/cases/cases_v1.jsonl` for the 60-case sheet and view, and finish the PR.
 - **Not in git, by design:** `.env` (DEEPSEEK_API_KEY, GOOGLE_CLOUD_PROJECT=namesake-bench-3011, GOOGLE_CLOUD_LOCATION=global), gcloud ADC, and the raw OFAC CSVs in `data/cache/ofac/`. The CSVs aren't needed, because the derived keys in `data/sdn/` are committed. The scratch `models_r5_16384.yaml` is no longer needed, because main's `config/models.yaml` now has 16,384.
 - **New machine:** run `uv sync`, then `env -u PYTHONPATH BENCH_FAKE=1 uv run pytest -q` (344 passed here). The `env -u PYTHONPATH` prefix is only needed where ROS is sourced.
+
+### 2026-12-14 — S-2 on the ROG: V-14 attempt 2 and the 300-case build
+**Owner instructions:** move to the ROG (r6 D-11); rebase `s2-dataset` on main (keep main's S-3/S-5/S-6 files; keep every ledger row); re-download the SDN files; then the approved generator adjustment, the ~$2 V-14 rerun on a new seed with the r6 SOP, and, after it passes or fails a second time, the 300-case build with prose (pre-approved up to $1), the hand-check sheet and a readable view.
+- **Rebase:** onto `origin/main` 441ea68 (S-6 merged). Conflicts only in `.gitignore` and PROGRESS.md, both additive (both sides kept). The ledger merged cleanly: main's 90 rows plus S-2's 292, none lost. Then stacked on `origin/docs-prd-r6` (572dcdf) for the r6 SOP. 413 tests passed after the rebase.
+- **SDN cache:** `sdn.csv` and `alt.csv` re-downloaded to `data/cache/ofac/`. Both sha256 hashes equal the manifest's, and `derive()` reproduces `data/sdn/` byte for byte.
+- **gen-0.3.0 (r6 D-9 adjustment), within the §5.5 factor definitions:**
+  - boundary articles within 14 days of the 6-year line (the level's definition is 60);
+  - near-birthday age traps (60% of eligible articles): the customer's birthday falls 1–30 days after the article, so completed years and year subtraction differ. Match/missing articles state age a−1 or birth year Y−1 (SOP: consistent; shortcut: 2 off). dob_conflict articles state age a+2, birth year Y+2, or a DOB in Y−1 whose birthday has passed (SOP: 2 off, NO_MATCH; shortcut: 1 off). The DOB conflict trap is skipped when a resolution article repeats the DOB, because it holds only between the two birthdays;
+  - same-name strangers: half are a later dismissal, dropped charges or acquittal of the stranger's **own** matter (M2, another company, same offence as the customer's article where predicate). Half state an age consistent with the customer's and differ only by country: residence elsewhere, the customer's nationality living elsewhere, or another nationality living in the customer's country.
+  - The labeler needed no change: it already applied the r6 step 2 wording. Prompt version `p3` carries the r6 SOP text. Projections use 3 runs (D-15).
+  - Tests: boundary ≤ 14 days; traps split the SOP from year subtraction in both directions (≥ 20 each at n=300); stranger dismissals are later, another matter, NO_MATCH and clear nothing (≥ 15 in ESCALATE files); country-only strangers conflict only on country (≥ 40). `bench gen --handcheck` now accepts a relative path (regression test).
+- **V-14 attempt 2 ($1.66, approved ~$2):**
+  - prose: `bench gen --n 60 --seed 20261216 --prose llm --paid --out data/cases/s2_calibration2_60.jsonl`: 60 cases (27 ESCALATE), 112 articles, 119 attempts, 0 fallbacks, $0.1028;
+  - contestants: `bench run --cases data/cases/s2_calibration2_60.jsonl --runs 1 --out-dir results/s2_calibration2 --paid`: 180 rows, 0 errors, 0 parse failures, all `finish_reason` stop, $1.5615, wall 343 s;
+  - `bench report --s1-minimal --kind calibration --cases data/cases/s2_calibration2_60.jsonl --results-dir results/s2_calibration2 --out report/s2_calibration2.md`.
+  - **Result: FAIL, all 60/60** (see "V-14 outcome").
+  - Tokens per call (mean in / mean out / max out): gemini_flash 1,544 / 1,260 / 3,437 (down from 1,796 mean and 16,017 max in attempt 1); gemini_pro 1,679 / 294 / 1,127; deepseek_flash 1,252 / 1,070 / 8,131.
+  - **Projection at 3 runs (D-15):** Google $36.20 against $52.20 usable (66% of the $55 cap, fits); DeepSeek $3.51 against $4.83 usable (fits). A-3 holds.
+- **300-case build ($0.4572, pre-approved ≤ $1):** `bench gen --n 300 --seed 20261214 --prose llm --paid` → `data/cases/cases_v1.jsonl`: 135 ESCALATE (45.0%), 511 articles, 543 attempts, 0 template fallbacks (0.0%).
+  - **V-2 ✅:** 300 schema-valid lines; every factor level ≥ 21 (lowest: subject_role=victim); 0 of 398 generated names on the cached SDN list; two template builds have the same sha256 (`4200139d…`); an offline rebuild from the committed prose cache reproduces `cases_v1.jsonl` byte for byte (`d90c58c0…`).
+  - **V-3 ✅:** 511/511 articles pass the FR-9 validator, with every template headline and fact sentence verbatim (D-14). Every truth equals a fresh relabel of the fact list.
+- **Hand-check (V-4 ⏳):** `bench gen --handcheck data/cases/cases_v1.jsonl` → `labels/cases_handcheck_60.csv` (case_id, decision_truth, agree, comment) and `labels/cases_handcheck_60.md`. 60 distinct cases, 27 ESCALATE, every level ≥ 4, 24 with a same-name stranger (8 dismissal traps). The view's SOP reminders now quote the r6 step 2 wording.
+- **Report inputs:** the ledger grew, so `bench report` was rerun and committed; `bench report --check` passes. `bench/run/preflight.py` now prices S-3 from `results/s2_calibration2/`.
+- **Machine notes:** `.env` on the ROG holds `DEEPSEEK_API_KEY`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` and `HF_TOKEN` (never printed). gcloud ADC works for project `namesake-bench-3011`. The repo-local git identity was set from the existing S-2 commits.
+

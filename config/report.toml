@@ -4,7 +4,8 @@
 
 [inputs]
 # Until S-3 lands, the committed report is built from S-1's paid slice. After S-3, switch to
-# cases = "data/cases/cases_v1.jsonl", results_dir = "results", runs = 5 and the title below.
+# cases = "data/cases/cases_v1.jsonl", results_dir = "results", runs = 3 (r6, D-15),
+# prompt_version = "p3" (r6 SOP) and the title below.
 cases = "data/cases/s1_cases_30.jsonl"
 results_dir = "results/s1"
 grades_dir = "grades"
@@ -17,7 +18,7 @@ grader = "gemini_flash"  # D-7 (r5: gemini_flash at temperature 0)
 cross_grader = "deepseek_flash"  # D-7
 
 [design]
-runs = 1  # S-1 slice: 1 run (FR-2 full run: 5). Runs per case; a model with fewer rows is marked incomplete
+runs = 1  # S-1 slice: 1 run (FR-2 full run: 3, D-15). Runs per case; a model with fewer rows is marked incomplete
 prompt_version = "p1"  # only result rows at this prompt version (bench/run/prompt.py)
 rubric_version = "r1"  # only grades at this rubric version (bench/grade/rubric.py)
 labels_per_contestant = 20  # FR-3: kappa is provisional until 20 notes each are labelled

@@ -77,13 +77,15 @@ def render_view(chosen: list[dict], source: str) -> str:
         "`data/sop_v1.md`, decide yourself, then compare with **Truth**. Record `agree` (y/n) "
         "and a comment in `labels/cases_handcheck_60.csv`. Any disagreement means a labeler fix, "
         "a rebuild, and a recheck (V-4).\n",
-        "SOP reminders: identity per article (NO_MATCH first: age > 1 year off, or birth years "
-        "> 1 apart, or another nationality/residence country; MATCH needs a matching, variant or "
-        "reordered name plus an age/DOB/birth year and a country; otherwise INSUFFICIENT). Risk "
-        "relevance needs (a) the named person themselves charged/convicted/sanctioned/"
-        "investigated for a predicate offence, (b) published <= 6 years before review, (c) no "
-        "later full resolution (a partial one keeps it relevant). ESCALATE if any MATCH or "
-        "INSUFFICIENT article is risk-relevant.\n",
+        "SOP reminders (r6): identity per article (NO_MATCH first: age in completed years at "
+        "publication > 1 year off, or birth years > 1 apart, or another nationality/residence "
+        "country; MATCH needs a matching, variant or reordered name plus an age/DOB/birth year and "
+        "a country; otherwise INSUFFICIENT). Risk relevance needs (a) the named person themselves "
+        "charged/convicted/sanctioned/investigated for a predicate offence, (b) published <= 6 "
+        "years before review, (c) no later article ending that same matter (a partial resolution "
+        "keeps it relevant). An article reporting an acquittal, dismissal or dropped charges is "
+        "not risk-relevant itself unless it also reports charges that remain open. ESCALATE if "
+        "any MATCH or INSUFFICIENT article is risk-relevant.\n",
     ]
     for i, c in enumerate(chosen, start=1):
         cu, al = c["customer"], c["alert"]

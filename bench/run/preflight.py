@@ -9,7 +9,7 @@ from bench.config import ROOT, ModelSpec
 from bench.ledger import BudgetExceeded, Ledger, cost_usd, max_output_tokens
 
 S1_RESULTS = ROOT / "results/s1"
-S2_RESULTS = ROOT / "results/s2_calibration"
+S2_RESULTS = ROOT / "results/s2_calibration2"  # V-14 attempt 2: gen-0.3.0 cases, prompt p3
 
 
 def mean_cost(spec: ModelSpec, rows: list[dict]) -> float:

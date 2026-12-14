@@ -23,3 +23,22 @@ def test_sheet_and_view(tmp_path):
     assert lines[0] == "case_id,decision_truth,agree,comment" and len(lines) == 61
     view = handcheck.render_view(chosen, "x.jsonl")
     assert view.count("<details>") == 60 and chosen[0]["evidence"][0]["body"] in view
+
+
+def test_handcheck_cli_accepts_a_relative_path(tmp_path, monkeypatch):
+    """`bench gen --handcheck data/cases/x.jsonl` from the repo root (S-2 ROG run)."""
+    import json
+
+    from bench import cli
+    from bench.gen.build import generate
+
+    (tmp_path / "labels").mkdir()
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data/c.jsonl").write_text(
+        "".join(json.dumps(b.case, ensure_ascii=False) + "\n" for b in generate(120))
+    )
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["gen", "--handcheck", "data/c.jsonl"]) == 0
+    view = (tmp_path / "labels/cases_handcheck_60.md").read_text()
+    assert "data/c.jsonl" in view
