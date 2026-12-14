@@ -24,7 +24,12 @@ from bench.run.preflight import preflight
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.schema import RESPONSE_SCHEMA, validate_case
 
-THINKING_SETTING = "default"  # thinking config is never sent (A-5; §5.5 r5 value `default`)
+THINKING_SETTING = "default"  # no thinking config sent (A-5; §5.5 r5 value `default`)
+
+
+def thinking_setting(spec) -> str:
+    """What a result row records as `thinking`: the setting sent, or "default" (§5.5)."""
+    return spec.thinking if spec.thinking is not None else THINKING_SETTING
 
 
 def result_key(row: dict) -> tuple:
@@ -91,6 +96,7 @@ async def run_all(
     limit: int | None = None,
     temperature: float | None = None,
     log: Callable[[str], None] = print,
+    preflight_worst_case_unmeasured: bool = False,
 ) -> RunSummary:
     start = time.monotonic()
     if runs <= 0 or concurrency <= 0 or (limit is not None and limit < 0):
@@ -140,7 +146,8 @@ async def run_all(
                 raise ValueError(f"unexpected or duplicate result key {result_key(row)}")
             if row["prompt_version"] == PROMPT_VERSION:
                 if row.get("max_output_tokens") != max_output_tokens(client.models[mk]) or (
-                    row.get("temperature") != temperature or row.get("thinking") != THINKING_SETTING
+                    row.get("temperature") != temperature
+                    or row.get("thinking") != thinking_setting(client.models[mk])
                 ):
                     raise ValueError(f"cannot resume with different generation settings in {path}")
                 observe(row)
@@ -175,7 +182,15 @@ async def run_all(
         inputs[mk].append(sizes[cid])
         pools[models[mk].provider].append((run_idx, cid, mk))
     try:
-        preflight(models, inputs, client.ledger, concurrency, load_rows, log)
+        preflight(
+            models,
+            inputs,
+            client.ledger,
+            concurrency,
+            load_rows,
+            log,
+            worst_case_unmeasured=preflight_worst_case_unmeasured,
+        )
     except BudgetExceeded as exc:
         summary.budget_exceeded = str(exc)
         summary.wall_seconds = time.monotonic() - start
@@ -223,7 +238,7 @@ async def run_all(
                 "temperature": temperature,
                 # Generation settings, recorded per row (A-5, owner decision 2026-12-14).
                 "max_output_tokens": max_output_tokens(client.models[mk]),
-                "thinking": THINKING_SETTING,
+                "thinking": thinking_setting(client.models[mk]),
                 "finish_reason": comp.finish_reason,
                 "system_fingerprint": comp.system_fingerprint,
                 "started_at": comp.started_at,
