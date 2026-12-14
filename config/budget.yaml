@@ -1,0 +1,8 @@
+# NFR-1 spend caps in USD, per budget bucket. Raising a cap is a manual owner decision
+# (PRD §7.1 human gate); caps above $22 Google / $4 DeepSeek need a PRD revision.
+caps:
+  google: 22.00
+  deepseek: 4.00
+
+# The single cost ledger (PRD §5.2, D-11). Fake mode (BENCH_FAKE=1) uses .fake/ledger.jsonl.
+ledger_path: ledger/razer-wsl.jsonl

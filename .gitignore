@@ -37,3 +37,7 @@ Thumbs.db
 
 # Ledger lock files (the ledger JSONL itself is committed)
 ledger/*.lock
+.fake/
+
+# Stray temp dirs (e.g. tempfile.mkdtemp(dir=".")) must never be committed
+tmp*/

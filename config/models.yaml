@@ -1,0 +1,54 @@
+# Contestants and graders (PRD §5.5 Config, OD-1). Prices are USD per 1M tokens; output
+# prices include thinking tokens. A model with a null price is refused by the ledger (NFR-1).
+#
+# Approved by the owner on 2026-12-14 for S-1 (IDs, prices, max_output_tokens 32,768,
+# thinking at provider default, deepseek-flash alias accepted).
+#
+# max_output_tokens: sent on every request and used by the ledger as the worst case for each
+# reservation, so a cap can't be passed. Gemini auto-continuation is disabled in the client.
+# Thinking: provider default for every model (not sent); recorded on each result row.
+# batch_price_*: Vertex Batch rates, used only for the S-1 projection of option (c).
+models:
+  gemini_flash:
+    provider: vertex
+    model_id: gemini-3.8-flash
+    # Vertex Standard PayGo, global endpoint, list rate from 2027-01-01. The intro rate
+    # ($0.75/$3.75 through 2026-12-31) is paid as "50% credits back on net spend", so the
+    # ledger budgets at list. Thinking default: MEDIUM.
+    # Source: https://cloud.google.com/vertex-ai/generative-ai/pricing
+    #   (redirects to https://cloud.google.com/model-garden/pricing), checked 2026-12-14.
+    # Lifecycle: GA 2026-09-02, retires "2027-09-02 or later":
+    #   https://docs.cloud.google.com/gemini/platform/models/model-versions, checked 2026-12-14.
+    price_in: 1.50
+    price_out: 7.50
+    batch_price_in: 0.75     # Batch/Flex list rate from 2027-01-01 (intro $0.375 through 2026-12-31)
+    batch_price_out: 3.75
+    bucket: google
+    max_output_tokens: 32768
+  gemini_pro:
+    provider: vertex
+    model_id: gemini-4-argon
+    # Vertex Standard PayGo, global endpoint, "Starting December 1, 2026" (intro rate ended
+    # 2026-11-30). Thinking default: MEDIUM; sampling parameters are ignored by Gemini 4.
+    # Chosen over gemini-4-carbon, which Vertex limits to verified enterprise customers.
+    # Source: https://cloud.google.com/vertex-ai/generative-ai/pricing
+    #   (redirects to https://cloud.google.com/model-garden/pricing), checked 2026-12-14.
+    # Lifecycle: GA 2026-10-13, retires "2027-10-13 or later" (model-versions page above).
+    price_in: 4.00
+    price_out: 20.00
+    batch_price_in: 2.00     # Batch/Deferred, global
+    batch_price_out: 10.00
+    bucket: google
+    max_output_tokens: 32768
+  deepseek_flash:
+    provider: deepseek
+    model_id: deepseek-flash
+    # Floating alias (no pinned ID exists); on 2026-12-14 it serves DeepSeek-V4.1-Flash-1214.
+    # The response `model` and `system_fingerprint` are recorded on every row to detect a swap.
+    # Peak rate, cache miss (off-peak is half; cache hits $0.006). Thinking default: enabled,
+    # effort high. JSON mode: response_format json_object.
+    # Source: https://api-docs.deepseek.com/quick_start/pricing, checked 2026-12-14.
+    price_in: 0.30
+    price_out: 1.20
+    bucket: deepseek
+    max_output_tokens: 32768
