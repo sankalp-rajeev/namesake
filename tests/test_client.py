@@ -210,3 +210,33 @@ def test_vertex_maps_transport_errors_to_transient(exc_name):
     spec = ModelSpec("g", "vertex", "gemini-x", 1.0, 1.0, "google", max_output_tokens=10)
     with pytest.raises(TransientError):
         run(vp.generate(spec, "s", "u", RESPONSE_SCHEMA, None))
+
+
+def test_vertex_bills_unitemised_tokens_as_output():
+    from types import SimpleNamespace
+
+    from google.genai import types
+
+    from bench.client.providers import VertexProvider
+
+    um = SimpleNamespace(
+        prompt_token_count=1000,
+        candidates_token_count=200,
+        thoughts_token_count=None,
+        tool_use_prompt_token_count=None,
+        cached_content_token_count=None,
+        total_token_count=3000,
+    )
+    resp = SimpleNamespace(usage_metadata=um, text='{"x": 1}', model_version="gemini-x")
+
+    class Models:
+        async def generate_content(self, model, contents, config):
+            return resp
+
+    vp = object.__new__(VertexProvider)
+    vp._types = types
+    vp._client = type("C", (), {"aio": type("A", (), {"models": Models()})()})()
+    spec = ModelSpec("g", "vertex", "gemini-x", 1.0, 1.0, "google", max_output_tokens=10)
+    out = run(vp.generate(spec, "s", "u", RESPONSE_SCHEMA, None))
+    assert out.input_tokens == 1000 and out.output_tokens == 2000
+    assert out.usage["unitemised_billed_as_output"] == 1800

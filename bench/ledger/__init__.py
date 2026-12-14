@@ -125,6 +125,7 @@ class Ledger:
         ref: str | None = None,
         error: str | None = None,
         charge_reservation: bool = False,
+        usage: dict | None = None,
     ) -> float:
         """Close a reservation and append one ledger row. Returns the cost charged.
 
@@ -151,6 +152,7 @@ class Ledger:
             "cost_usd": round(cost, 8),
             "estimated": charge_reservation,
             "over_reservation": over,
+            "usage": usage,
             "error": error,
         }
         self._fh.write(json.dumps(row) + "\n")

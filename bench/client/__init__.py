@@ -46,6 +46,7 @@ class Completion:
     latency_ms: int
     cost_usd: float
     started_at: str
+    system_fingerprint: str | None = None
 
 
 def parse_response(text: str, schema: dict) -> tuple[dict | None, str | None]:
@@ -177,7 +178,12 @@ class Client:
                 raise
             else:
                 total_cost += self.ledger.record(
-                    res, resp.input_tokens, resp.output_tokens, purpose=purpose, ref=ref
+                    res,
+                    resp.input_tokens,
+                    resp.output_tokens,
+                    purpose=purpose,
+                    ref=ref,
+                    usage=resp.usage,
                 )
                 parsed, parse_error = parse_response(resp.text, response_schema)
                 return Completion(
@@ -191,6 +197,7 @@ class Client:
                     latency_ms=round((time.monotonic() - t_attempt) * 1000),  # final attempt only
                     cost_usd=round(total_cost, 8),
                     started_at=started_at,
+                    system_fingerprint=resp.system_fingerprint,
                 )
             if attempt < MAX_RETRIES:
                 await self._sleep(backoff_seconds(attempt, self._rng))

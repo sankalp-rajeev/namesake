@@ -21,6 +21,8 @@ class ModelSpec:
     price_out: float | None  # USD per 1M output tokens, thinking included
     bucket: str
     max_output_tokens: int | None = None  # None = provider default
+    batch_price_in: float | None = None  # projection only (S-1 option c)
+    batch_price_out: float | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,8 @@ def load_models(path: Path | str = ROOT / "config/models.yaml") -> dict[str, Mod
             price_out=None if m.get("price_out") is None else float(m["price_out"]),
             bucket=str(m["bucket"]),
             max_output_tokens=m.get("max_output_tokens"),
+            batch_price_in=m.get("batch_price_in"),
+            batch_price_out=m.get("batch_price_out"),
         )
     return specs
 

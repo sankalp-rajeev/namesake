@@ -38,6 +38,8 @@ class ProviderResponse:
     model_version: str
     input_tokens: int
     output_tokens: int  # visible output + billed thinking tokens
+    system_fingerprint: str | None = None
+    usage: dict | None = None  # provider-reported token breakdown, kept in the ledger row
 
 
 class Provider(Protocol):
@@ -117,13 +119,35 @@ class VertexProvider:
         except (*_http_transport_errors(), gauth.TransportError, TimeoutError, OSError) as exc:
             raise TransientError(f"vertex transport: {exc!r}") from exc
         um = resp.usage_metadata
-        in_tok = (um.prompt_token_count or 0) if um else 0
-        out_tok = ((um.candidates_token_count or 0) + (um.thoughts_token_count or 0)) if um else 0
+        usage = {}
+        if um:
+            for f in (
+                "prompt_token_count",
+                "candidates_token_count",
+                "thoughts_token_count",
+                "tool_use_prompt_token_count",
+                "cached_content_token_count",
+                "total_token_count",
+            ):
+                usage[f] = getattr(um, f, None)
+        in_tok = (usage.get("prompt_token_count") or 0) + (
+            usage.get("tool_use_prompt_token_count") or 0
+        )
+        out_tok = (usage.get("candidates_token_count") or 0) + (
+            usage.get("thoughts_token_count") or 0
+        )
+        # Conservative: any part of the total not itemised above is billed as output (FM-5).
+        unitemised = (usage.get("total_token_count") or 0) - in_tok - out_tok
+        if unitemised > 0:
+            out_tok += unitemised
+            usage["unitemised_billed_as_output"] = unitemised
         try:
             text = resp.text or ""
         except Exception:  # blocked / no candidates
             text = ""
-        return ProviderResponse(text, resp.model_version or spec.model_id, in_tok, out_tok)
+        return ProviderResponse(
+            text, resp.model_version or spec.model_id, in_tok, out_tok, None, usage or None
+        )
 
 
 class DeepSeekProvider:
@@ -171,8 +195,18 @@ class DeepSeekProvider:
         if reasoning > out_tok:  # be conservative if reasoning is reported outside completion
             out_tok += reasoning
         text = (resp.choices[0].message.content or "") if resp.choices else ""
-        version = resp.model + (f"@{resp.system_fingerprint}" if resp.system_fingerprint else "")
-        return ProviderResponse(text, version, in_tok, out_tok)
+        ds_usage = None
+        if usage:
+            ds_usage = {
+                "prompt_tokens": usage.prompt_tokens,
+                "completion_tokens": usage.completion_tokens,
+                "reasoning_tokens": reasoning,
+                "prompt_cache_hit_tokens": getattr(usage, "prompt_cache_hit_tokens", None),
+                "prompt_cache_miss_tokens": getattr(usage, "prompt_cache_miss_tokens", None),
+            }
+        return ProviderResponse(
+            text, resp.model, in_tok, out_tok, resp.system_fingerprint, ds_usage
+        )
 
 
 class FakeProvider:

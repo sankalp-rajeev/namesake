@@ -3,13 +3,13 @@
 Spec: docs/PRD.md r4 (hash `8a0d40f593b0`, verified with the technical-prd `check_prd.py --hash` on 2026-12-14). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-1: 30-case end-to-end run** (branch `s1-end-to-end`). The code is built and verified in fake mode. **Waiting on the owner** to confirm model IDs and prices before any paid call.
+**S-1: 30-case end-to-end run** (branch `s1-end-to-end`). The paid run is done and the PR is open. **Waiting on the owner:** V-13 (Cloud Billing credits check) and the PRD r5 decisions (cost option, D-9 hardening).
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
-| S-1 | Code done; paid run pending owner confirmation | V-1 ✅, V-5 ✅, V-7 ✅ (fake mode); V-11, V-13 pending | `BENCH_FAKE=1 pytest -q`: 143 passed. Paid-run evidence goes in the S-1 PR |
+| S-1 | Paid run done; V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
 | S-2 | Not started | V-2, V-3, V-4 | — |
 | S-3 | Not started | V-6 | — |
 | S-4 | Not started | V-8 | — |
@@ -19,11 +19,15 @@ Spec: docs/PRD.md r4 (hash `8a0d40f593b0`, verified with the technical-prd `chec
 ## Ledger totals
 | Bucket | Cap | Spent |
 |---|---|---|
-| Google | $22.00 | $0.00 |
-| DeepSeek | $4.00 | $0.00 |
+| Google | $22.00 | $0.5735 (S-1: smoke + 30 × gemini_flash + 30 × gemini_pro) |
+| DeepSeek | $4.00 | $0.0375 (S-1: 30 × deepseek_flash; charged at the cache-miss peak rate, so actual spend is lower) |
+
+Ledger: `ledger/razer-wsl.jsonl`, 90 rows, 0 errors, 0 estimated charges, 0 over-reservation rows.
 
 ## D-9 outcome
-Pending (decided after S-1's paid run).
+**Harden** (S-1, 2026-12-14). All three models scored 30/30 (100%; Wilson 95% CI 88.6–100%). The best model is above 95%, so the D-9 rule says to add harder factors before S-2. The 30-case template set does not discriminate between the models.
+- The PRD's examples of harder factors, "age arithmetic" and more distractors, partly need new factor levels, which change the §5.5 `factors` contract. That requires a PRD revision, so the hardening design goes into **PRD r5** with the cost decision.
+- Hardening possible *within* the current contract: ages at the ±1/±2 boundary, more DOB-only and nationality-only articles, publication dates near the 6-year cutoff, and longer LLM prose (S-2), which is harder than the templates.
 
 ## Deviations from the PRD (cosmetic or environmental)
 - **Repo name:** the GitHub repo is `sankalp-rajeev/namesake`, not `namesake-bench` (PRD §10, D-10). The owner created it that way. Cosmetic only.
@@ -33,8 +37,10 @@ Pending (decided after S-1's paid run).
 - **Local PYTHONPATH:** the Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
-- **Confirm the contestants and prices** for `config/models.yaml`. Prices stay `null` until then, so every paid call is refused.
-- Owner setup from HANDOFF.md before the paid run: `DEEPSEEK_API_KEY` and `GOOGLE_CLOUD_PROJECT` in `.env`; `gcloud auth application-default login`. As of 2026-12-14 no ADC file exists at `~/.config/gcloud/application_default_credentials.json`. The `gcloud` on PATH is the Windows install under `/mnt/c`, so ADC must be created where the WSL Python can read it.
+- **V-13:** in Cloud Billing → Credits for My Billing Account 1, check that the S-1 Gemini usage (project `namesake-bench-3011`, about $0.57 at list price, 2026-12-14 20:5x UTC) is drawn from the credits. Allow up to 24 h for billing lag. If it isn't, revisit D-4 before S-3. While there, compare the billed Gemini 4 Argon output tokens with the ledger: about 207/call, only about 20 of them reported as thinking.
+- **PRD r5 decisions** (S-2 and S-3 are blocked until these are made):
+  1. Cost: the full run does not fit the $22 Google cap under (a), (b) or (c). See the projection table in report/s1_results.md.
+  2. D-9 hardening design.
 
 ## Log
 ### 2026-12-14 — S-0
@@ -84,3 +90,35 @@ Built on `s1-end-to-end`, which was rebased onto `origin/main` f5a0926 after S-0
 - V-5 "truth keys": `articles`, `evidence_id`, `identity`, `risk_relevant` and `decision` are also response-contract keys, so they appear in every prompt. Truth *values* are guarded by the canary test.
 - Fake mode costs $0 for real models. V-7's "$0.01 cap on the fake provider" uses an explicitly priced fake model.
 - The age tolerance applies to an article's DOB through completed-years age at publication, per the SOP's wording "age or DOB … by more than 1 year".
+
+### 2026-12-14 — S-1 paid run
+- **Owner decisions (2026-12-14):**
+  - gemini_flash = `gemini-3.8-flash` at $1.50/$7.50; gemini_pro = `gemini-4-argon` at $4.00/$20.00; deepseek_flash = the `deepseek-flash` alias at $0.30/$1.20.
+  - `max_output_tokens` 32,768 for all three, thinking at provider default. Both settings, plus `system_fingerprint`, are recorded on every result row.
+  - Caps unchanged at $22/$4.
+- **Config:** `config/models.yaml` holds the pricing URLs, check date (2026-12-14) and Batch rates (projection only). `.env` was missing `GOOGLE_CLOUD_PROJECT=namesake-bench-3011` and `GOOGLE_CLOUD_LOCATION=global`; both were added with the owner's values. ADC: `~/.config/gcloud/application_default_credentials.json` (authorized_user, quota project namesake-bench-3011).
+- **Result-row fields added at the owner's request:** `max_output_tokens`, `thinking`, `system_fingerprint`. This extends the §5.5 result row; record it in PRD r5.
+- **Smoke test:** one call per model on FCB-0001. All three returned valid JSON, all were correct, total $0.0228. It also surfaced Argon's low reported output tokens, so token accounting became conservative: any `total_token_count` surplus is billed as output, and the full usage breakdown is kept in each ledger row. For Argon, the total equals prompt + candidates + thoughts exactly, so nothing is unitemised.
+- **Run:** 30 × 3 = 90 calls (3 smoke + 87), from 20:53:07Z to 20:55:57Z (2 min 50 s), concurrency 8 per provider. 0 errors, 0 parse failures, $0.6110 total. Served versions: `gemini-3.8-flash`, `gemini-4-argon`, `deepseek-flash` (fingerprint recorded per row).
+- **Results** (report/s1_results.md, byte-identical on rerun):
+  - Every model scored 100.0% (30/30), with escalation recall 14/14 and clear rate 16/16.
+  - Per-article identity and risk accuracy were 100% for all three.
+  - Parse-failure rate 0%.
+- **Measured tokens per call** (mean input / mean output incl. thinking / p95 output):
+
+  | Model | Mean input | Mean output (incl. thinking) | p95 output | Thinking | Mean cost/call |
+  |---|---|---|---|---|---|
+  | gemini_flash | 1,306 | 967 | 1,381 | ~755 | $0.0092 |
+  | gemini_pro | 1,442 | 207 | 289 | ~20 | $0.0099 |
+  | deepseek_flash | 1,018 | 786 | 1,345 | ~615 reasoning | $0.0012 |
+- **Full-run projections** (S-3 at 5 × 300, plus grading 900 + 60, plus S-2 prose; Google usable budget $16.69 after 8 in-flight reservations of $0.66):
+
+  | Option | Google total | Share of $22 cap |
+  |---|---|---|
+  | (a) as specified | $38.17 | 173% |
+  | (b) gemini_flash as primary grader | $37.54 | 171% |
+  | (c) Vertex Batch for S-3 | $23.83 | 108% |
+  | (b)+(c) combined | $23.20 | 105% |
+
+  None of the options fits the Google cap. DeepSeek: $3.11 of $4.00 (78%), fits.
+- **D-9:** harden (see above). **V-11 passes:** per-model accuracy is reported and the D-9 outcome is recorded here.

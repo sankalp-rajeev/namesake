@@ -130,19 +130,21 @@ def d9_outcome(accs: dict[str, float]) -> tuple[str, str]:
     valid = {k: v for k, v in accs.items() if not math.isnan(v)}
     if len(valid) != len(accs) or not valid:
         return "incomplete", "a model has no accuracy; rerun before deciding"
-    best_k = max(sorted(valid), key=lambda k: valid[k])
-    worst_k = min(sorted(valid), key=lambda k: valid[k])
+    top, bottom = max(valid.values()), min(valid.values())
+    best_k = ", ".join(sorted(k for k, v in valid.items() if v == top))
+    worst_k = ", ".join(sorted(k for k, v in valid.items() if v == bottom))
+    valid = {**valid, best_k: top, worst_k: bottom}
     notes = []
     outcome = "proceed"
     if valid[best_k] > 0.95:
         outcome = "harden"
         notes.append(
-            f"best model {best_k} is {pct(valid[best_k])} > 95%: add harder factors before S-2"
+            f"best ({best_k}) is {pct(valid[best_k])} > 95%: add harder factors before S-2"
         )
     if valid[worst_k] < 0.50:
         outcome = "investigate" if outcome == "proceed" else outcome + " + investigate"
         notes.append(
-            f"worst model {worst_k} is {pct(valid[worst_k])} < 50%: check prompt and labeler first"
+            f"worst ({worst_k}) is {pct(valid[worst_k])} < 50%: check prompt and labeler first"
         )
     if not notes:
         notes.append(
@@ -161,6 +163,85 @@ def ledger_totals(path: Path) -> dict[str, float] | None:
             row = json.loads(line)
             totals[row["bucket"]] = totals.get(row["bucket"], 0.0) + row["cost_usd"]
     return totals
+
+
+def projection_options(
+    stats: dict[str, ModelStats],
+    models: dict[str, ModelSpec],
+    budget: Budget,
+    spent: dict[str, float],
+    reserve: dict[str, float],
+    model_keys: list[str],
+) -> str:
+    """Owner-requested S-3 + grading projections (decision for PRD r5), from measured tokens."""
+    need = {"gemini_flash", "gemini_pro", "deepseek_flash"}
+    if not need <= set(model_keys):
+        return ""
+    n = FULL_RUNS * FULL_CASES
+
+    def per_call(mk: str, batch: bool = False) -> float:
+        s, m = stats[mk], models[mk]
+        if not s.in_tokens:
+            return math.nan
+        tin, tout = statistics.fmean(s.in_tokens), statistics.fmean(s.out_tokens)
+        pin, pout = (m.batch_price_in, m.batch_price_out) if batch else (m.price_in, m.price_out)
+        if pin is None or pout is None:
+            return math.nan
+        return (tin * pin + tout * pout) / 1e6
+
+    fl, pr, ds = per_call("gemini_flash"), per_call("gemini_pro"), per_call("deepseek_flash")
+    fl_b, pr_b = per_call("gemini_flash", batch=True), per_call("gemini_pro", batch=True)
+    deepseek_total = (
+        spent.get("deepseek", 0.0)
+        + ds * n
+        + ds * CROSS_GRADED_NOTES
+        + ds * PROSE_ARTICLES_EST * PROSE_ATTEMPTS_EST
+    )
+    options = [
+        ("(a) as specified: S-3 standard; grader gemini_pro", fl * n, pr * n, pr * GRADED_NOTES),
+        ("(b) gemini_flash as primary grader", fl * n, pr * n, fl * GRADED_NOTES),
+        (
+            "(c) Vertex Batch pricing for S-3; grader gemini_pro",
+            fl_b * n,
+            pr_b * n,
+            pr * GRADED_NOTES,
+        ),
+        ("(b)+(c) combined, for reference", fl_b * n, pr_b * n, fl * GRADED_NOTES),
+    ]
+    g_cap = budget.caps.get("google", math.nan)
+    g_usable = g_cap - CONCURRENCY * reserve.get("google", 0.0)
+    d_cap = budget.caps.get("deepseek", math.nan)
+    out = [
+        "## Full-run projection options (owner decision for PRD r5)\n",
+        "Per-call cost = measured mean input and output tokens (thinking included) × price. "
+        "Standard prices for S-3 unless marked Batch (`batch_price_*` in config/models.yaml). "
+        f"Each grading call is assumed to cost one contestant call of the grading model "
+        f"({GRADED_NOTES} notes). The DeepSeek bucket is the same in every option: contestant "
+        f"{n:,} calls + cross-grader {CROSS_GRADED_NOTES} + S-2 prose. Totals include spend to "
+        "date. Batch is asynchronous and not implemented in the client yet; option (c) would need "
+        "a batch path through the ledger in S-3.\n",
+        "| Option | gemini_flash S-3 | gemini_pro S-3 | Grading (900) | Google total | vs $"
+        f"{g_cap:.2f} cap (usable {usd(g_usable)}) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for label, f_cost, p_cost, g_cost in options:
+        total = spent.get("google", 0.0) + f_cost + p_cost + g_cost
+        verdict = "fits" if total <= g_usable else "does not fit"
+        out.append(
+            f"| {label} | {usd(f_cost)} | {usd(p_cost)} | {usd(g_cost)} | **{usd(total)}** | "
+            f"{100 * total / g_cap:.0f}% of cap, {verdict} |"
+        )
+    out.append("")
+    d_verdict = (
+        "fits"
+        if deepseek_total <= d_cap - CONCURRENCY * reserve.get("deepseek", 0.0)
+        else "does not fit"
+    )
+    out.append(
+        f"DeepSeek bucket (all options): **{usd(deepseek_total)}** of the ${d_cap:.2f} cap "
+        f"({100 * deepseek_total / d_cap:.0f}%, {d_verdict}).\n"
+    )
+    return "\n".join(out) + "\n"
 
 
 def render(
@@ -239,7 +320,7 @@ def render(
     )
     w(
         "| Model | Price in/out ($/1M) | Mean input tok | Mean output tok (incl. thinking) | "
-        "Max output tok | Mean cost/call | Max cost/call | S-1 total | p50 / p95 latency |"
+        "p95 / max output tok | Mean cost/call | Max cost/call | S-1 total | p50 / p95 latency |"
     )
     w("|---|---|---|---|---|---|---|---|---|")
     for mk, s in stats.items():
@@ -248,7 +329,8 @@ def render(
         mean_out = statistics.fmean(s.out_tokens) if s.out_tokens else math.nan
         w(
             f"| {mk} | {_price(m.price_in)} / {_price(m.price_out)} | {mean_in:,.0f} | {mean_out:,.0f} | "
-            f"{max(s.out_tokens, default=0):,} | {usd(statistics.fmean(s.costs)) if s.costs else 'n/a'} | "
+            f"{quantile(s.out_tokens, 0.95):,.0f} / {max(s.out_tokens, default=0):,} | "
+            f"{usd(statistics.fmean(s.costs)) if s.costs else 'n/a'} | "
             f"{usd(max(s.costs, default=0.0))} | {usd(sum(s.costs))} | "
             f"{quantile(s.latencies, 0.5) / 1000:.1f}s / {quantile(s.latencies, 0.95) / 1000:.1f}s |"
         )
@@ -329,7 +411,7 @@ def render(
         tot = spent[b] + sum(e for _, e, _ in lines[b])
         tot_hi = spent[b] + sum(h for _, _, h in lines[b])
         usable = cap - CONCURRENCY * reserve[b]
-        verdict = "fits" if tot <= usable else "**does not fit**"
+        verdict = "fits" if tot <= usable else "does not fit"
         w(f"| {b} | {spent_label} | {usd(spent[b])} | {usd(spent[b])} |")
         w(
             f"| {b} | Usable budget: cap ${cap:.2f} − {CONCURRENCY} × max reservation "
@@ -340,6 +422,8 @@ def render(
             f"of cap, {verdict})** | **{usd(tot_hi)} ({100 * tot_hi / cap:.0f}% of cap)** |"
         )
     w("")
+
+    w(projection_options(stats, models, budget, spent, reserve, model_keys))
 
     w("## D-9 calibration rule\n")
     outcome, why = d9_outcome(accs)

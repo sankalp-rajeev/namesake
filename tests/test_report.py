@@ -129,3 +129,31 @@ def test_projection_uses_usable_budget_and_ledger_baseline(tmp_path):
     a = render(cases, res, models, Budget({"google": 22.0}, ledger), ["m"])
     assert "Spent to date (ledger) | $5.00" in a
     assert "Usable budget: cap $22.00 − 8 × max reservation" in a
+
+
+def test_projection_options_known_answer(tmp_path):
+    cases, res = _write(tmp_path)
+    base = [json.loads(x) for x in (res / "m.jsonl").read_text().splitlines()]
+    # 1,000 input and 2,000 output tokens per call for every model.
+    for mk in ("gemini_flash", "gemini_pro", "deepseek_flash"):
+        rows = [dict(r, model_key=mk, input_tokens=1000, output_tokens=2000) for r in base]
+        (res / f"{mk}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    models = {
+        "gemini_flash": ModelSpec(
+            "gemini_flash", "vertex", "f", 1.5, 7.5, "google", 32768, 0.75, 3.75
+        ),
+        "gemini_pro": ModelSpec("gemini_pro", "vertex", "p", 4.0, 20.0, "google", 32768, 2.0, 10.0),
+        "deepseek_flash": ModelSpec("deepseek_flash", "deepseek", "d", 0.3, 1.2, "deepseek", 32768),
+    }
+    a = render(
+        cases,
+        res,
+        models,
+        Budget({"google": 22.0, "deepseek": 4.0}, tmp_path / "none.jsonl"),
+        ["gemini_flash", "gemini_pro", "deepseek_flash"],
+    )
+    # per call: flash 0.0165, pro 0.044, flash batch 0.00825, pro batch 0.022
+    # (a) 1500*0.0165 + 1500*0.044 + 900*0.044 = 24.75 + 66 + 39.6 = 130.35 (+ S-1 rows' cost)
+    assert "| (a) as specified: S-3 standard; grader gemini_pro | $24.75 | $66.00 | $39.60 |" in a
+    assert "| (b) gemini_flash as primary grader | $24.75 | $66.00 | $14.85 |" in a
+    assert "| (c) Vertex Batch pricing for S-3; grader gemini_pro | $12.38 | $33.00 | $39.60 |" in a

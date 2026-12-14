@@ -17,9 +17,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from bench.client import Client
-from bench.ledger import BudgetExceeded
+from bench.ledger import BudgetExceeded, max_output_tokens
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.schema import RESPONSE_SCHEMA, validate_case
+
+THINKING_SETTING = "provider_default"  # thinking config is never sent (A-5)
 
 
 def result_key(row: dict) -> tuple:
@@ -147,6 +149,10 @@ async def run_all(
                 "run_idx": run_idx,
                 "prompt_version": PROMPT_VERSION,
                 "temperature": temperature,
+                # Generation settings, recorded per row (A-5, owner decision 2026-12-14).
+                "max_output_tokens": max_output_tokens(client.models[mk]),
+                "thinking": THINKING_SETTING,
+                "system_fingerprint": comp.system_fingerprint,
                 "started_at": comp.started_at,
                 "latency_ms": comp.latency_ms,
                 "input_tokens": comp.input_tokens,
