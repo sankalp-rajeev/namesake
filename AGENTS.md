@@ -18,6 +18,7 @@ Read in this order (PRD §9.5):
 - Labels come from the pure SOP labeler, never from a model (D-1).
 - Every paid call goes through `bench/client` and the ledger. Caps: $22 Google, $4 DeepSeek (NFR-1). Never raise a cap without the owner.
 - Ask the owner before any paid call. Tests and CI run with `BENCH_FAKE=1` and make no network calls.
+- If your PR changes any report input (data/cases, results/, grades/, labels/, ledger/), run `uv run bench report` and commit the regenerated report/ files; CI fails otherwise.
 - All people, companies and outlets in the data are fictional (D-3).
 - Secrets live only in `.env` (git-ignored) and gcloud ADC. Never print or commit them.
 - Run everything under `~/` in WSL2, never `/mnt/c` (D-11).
