@@ -43,3 +43,6 @@ ledger/*.pending.tmp
 
 # Stray temp dirs (e.g. tempfile.mkdtemp(dir=".")) must never be committed
 tmp*/
+
+# S-6 build output (bench publish); rebuilt from committed files, never committed
+/publish/

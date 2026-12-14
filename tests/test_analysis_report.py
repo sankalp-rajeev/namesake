@@ -221,6 +221,7 @@ def test_full_world_report(tmp_path):
     assert set(files) == {
         "results.md",
         "results.json",
+        "writeup_numbers.md",
         "figures/accuracy.png",
         "figures/factors.png",
         "figures/pairwise.png",

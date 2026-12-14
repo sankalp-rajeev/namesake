@@ -15,7 +15,7 @@ STAGES: dict[str, str] = {
     "run": "Run contestants over cases",
     "grade": "Grade case notes (S-4)",
     "report": "Generate the results report",
-    "publish": "Publish the HF dataset and write-up (S-6)",
+    "publish": "Build the HF dataset (dry run) or push it (--push, owner only)",
 }
 
 
@@ -198,6 +198,124 @@ def _cmd_s1_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_publish(args: argparse.Namespace) -> int:
+    from bench.publish import build as pub
+    from bench.publish import hub
+
+    try:
+        cfg = pub.load_publish_config(args.config or pub.DEFAULT_CONFIG)
+        if args.check_writeup:
+            return _check_writeup(cfg)
+        ds = cfg["dataset"]
+        ds["repo_id"], ds["revision_tag"], cfg["output"]["dir"]  # noqa: B018 (fail early)
+        if args.make_public:
+            token = pub.token_from_env()
+            if not token:
+                print("refusing: HF_TOKEN is not set in the environment", file=sys.stderr)
+                return 2
+            res = hub.make_public(ds["repo_id"], ds["revision_tag"], token)
+            if res["was_public"]:
+                print(
+                    f"{ds['repo_id']} was already public but untagged: tagged {res['tag']} at "
+                    f"{res['commit']}: {res['url']}"
+                )
+            else:
+                print(
+                    f"{ds['repo_id']} is now public, tagged {res['tag']} at {res['commit']}: "
+                    f"{res['url']}"
+                )
+            return 0
+        b = pub.build(cfg)
+        shown = args.out_dir or cfg["output"]["dir"]
+        out_dir = pub.check_out_dir(Path(shown) if Path(shown).is_absolute() else ROOT / shown)
+        pub.write(b, out_dir)
+    except (pub.BuildError, hub.PublishError) as exc:
+        print(f"bench publish: {exc}", file=sys.stderr)
+        return 2
+    except KeyError as exc:
+        print(f"bench publish: config/publish.toml is missing {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"built {shown}/: {', '.join(sorted(b.files))}; "
+        f"sample {len(b.sample_ids)} of {b.full_cases} cases"
+    )
+    for p in b.problems:
+        print(f"not ready to push: {p}", file=sys.stderr)
+    if not args.push:
+        print(
+            f"dry run: nothing sent to Hugging Face. Review {shown}/README.md; the owner pushes "
+            "with `bench publish --push` (HF_TOKEN in the environment)."
+        )
+        return 0
+    if b.problems:
+        print("refusing to push: the build is not ready (see above)", file=sys.stderr)
+        return 3
+    token = pub.token_from_env()
+    if not token:
+        print("refusing to push: HF_TOKEN is not set in the environment", file=sys.stderr)
+        return 2
+    try:
+        res = hub.push(out_dir, sorted(b.files), ds["repo_id"], ds["revision_tag"], token)
+    except hub.PublishError as exc:
+        print(f"bench publish: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"pushed to {ds['repo_id']} ({'created' if res['repo'] == 'created' else 'updated'}, "
+        f"PRIVATE): {res['url']}"
+    )
+    if res["was_public"]:
+        print(
+            f"WARNING: {ds['repo_id']} was public"
+            + (f" (published as {', '.join(res['earlier_tags'])})" if res["earlier_tags"] else "")
+            + " and is now PRIVATE until you run `bench publish --make-public`.",
+            file=sys.stderr,
+        )
+    print(
+        "Review it on Hugging Face, then make it public with `bench publish --make-public` "
+        f"(tags the reviewed commit as {ds['revision_tag']})."
+    )
+    return 0
+
+
+def _check_writeup(cfg: dict) -> int:
+    from bench.publish.writeup import check_writeup
+
+    inp = cfg["inputs"]
+
+    def path(k: str) -> Path:
+        p = Path(inp[k])
+        return p if p.is_absolute() else ROOT / p
+
+    if not path("writeup").is_file():
+        print(f"{inp['writeup']} does not exist yet: nothing to check")
+        return 0
+    missing = [inp[k] for k in ("writeup_numbers", "results_md") if not path(k).is_file()]
+    if missing:
+        print(
+            f"cannot check the write-up: {', '.join(missing)} missing (run `bench report`)",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        texts = [
+            path(k).read_text(encoding="utf-8")
+            for k in ("writeup", "writeup_numbers", "results_md")
+        ]
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"cannot read the write-up or its sources: {exc}", file=sys.stderr)
+        return 2
+    bad = check_writeup(*texts, extra=tuple(cfg.get("writeup", {}).get("extra_numbers", ())))
+    for b in bad:
+        print(
+            f"{inp['writeup']} {b}: not in {inp['writeup_numbers']} or {inp['results_md']}",
+            file=sys.stderr,
+        )
+    if bad:
+        return 1
+    print(f"{inp['writeup']}: every number is traceable to report/results.json")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="bench", description=__doc__)
     sub = parser.add_subparsers(dest="stage", required=True, metavar="STAGE")
@@ -248,6 +366,26 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
     rp.add_argument("--budget-config", default=str(ROOT / "config/budget.yaml"))
     rp.set_defaults(func=cmd_report)
+
+    pb = sub.choices["publish"]
+    pb.add_argument("--config", help="publish config (default: config/publish.toml)")
+    pb.add_argument("--out-dir", help="override the output directory (repo-relative)")
+    pb.add_argument(
+        "--push",
+        action="store_true",
+        help="upload to Hugging Face as PRIVATE (owner only; needs HF_TOKEN). Default: dry run",
+    )
+    pb.add_argument(
+        "--make-public",
+        action="store_true",
+        help="after reviewing the private dataset on the Hub: tag it and make it public",
+    )
+    pb.add_argument(
+        "--check-writeup",
+        action="store_true",
+        help="fail if docs/writeup.md has a number not traceable to report/results.json",
+    )
+    pb.set_defaults(func=cmd_publish)
     return parser
 
 
