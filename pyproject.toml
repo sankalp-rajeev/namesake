@@ -8,6 +8,8 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
     "google-genai>=1.0",
     "jsonschema>=4.20",
+    "matplotlib>=3.11.2",
+    "numpy>=2.4.6",
     "openai>=1.50",
     "pyyaml>=6",
 ]
@@ -19,6 +21,7 @@ bench = "bench.cli:main"
 dev = [
     "pytest>=8",
     "ruff>=0.8",
+    "statsmodels>=0.15.0",
 ]
 
 [build-system]

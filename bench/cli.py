@@ -18,6 +18,9 @@ STAGES: dict[str, str] = {
 }
 
 
+DEFAULT_MODELS = "gemini_flash,gemini_pro,deepseek_flash"
+
+
 def _stub(stage: str) -> int:
     print(f"bench {stage}: not implemented yet ({STAGES[stage]})", file=sys.stderr)
     return 2
@@ -127,11 +130,47 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
+    if args.s1_minimal:
+        return _cmd_s1_report(args)
+    from bench.analysis.inputs import DEFAULT_CONFIG, load_config
+    from bench.analysis.report import build, check, write
+
+    cfg = load_config(
+        args.config or DEFAULT_CONFIG,
+        cases=args.cases,
+        results_dir=args.results_dir,
+        grades_dir=args.grades_dir,
+        labels=args.labels,
+        ledger=args.ledger,
+        out_dir=args.out_dir,
+        contestants=args.models.split(",") if args.models else None,
+    )
+    files = build(cfg)
+    out_dir = cfg.resolve(cfg.out_dir)
+    if args.check:
+        problems = check(files, out_dir)
+        for p in problems:
+            print(f"stale: {cfg.out_dir}/{p}", file=sys.stderr)
+        if problems:
+            print("report is stale: run `bench report` and commit the result", file=sys.stderr)
+            return 1
+        print(f"{cfg.out_dir}/ is up to date ({len(files)} files)")
+        return 0
+    written = write(files, out_dir)
+    print(f"wrote {len(written)} files to {Path(cfg.out_dir).as_posix()}/: {', '.join(written)}")
+    return 0
+
+
+def _cmd_s1_report(args: argparse.Namespace) -> int:
+    """S-1's minimal report (report/s1_results.md), kept so that file stays reproducible."""
     from bench.analysis.s1_report import render
     from bench.config import load_budget, load_models
 
+    if not (args.cases and args.results_dir and args.out):
+        print("--s1-minimal needs --cases, --results-dir and --out", file=sys.stderr)
+        return 2
     models = load_models(args.models_config)
-    keys = [k.strip() for k in args.models.split(",") if k.strip()]
+    keys = [k.strip() for k in (args.models or DEFAULT_MODELS).split(",") if k.strip()]
     text = render(
         Path(args.cases), Path(args.results_dir), models, load_budget(args.budget_config), keys
     )
@@ -154,7 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", default=str(ROOT / "data/cases/cases_v1.jsonl"))
     g.set_defaults(func=cmd_gen)
 
-    default_models = "gemini_flash,gemini_pro,deepseek_flash"
+    default_models = DEFAULT_MODELS
     r = sub.choices["run"]
     r.add_argument("--cases", required=True)
     r.add_argument("--models", default=default_models)
@@ -168,10 +207,25 @@ def build_parser() -> argparse.ArgumentParser:
     r.set_defaults(func=cmd_run)
 
     rp = sub.choices["report"]
-    rp.add_argument("--cases", required=True)
-    rp.add_argument("--results-dir", required=True)
-    rp.add_argument("--out", required=True)
-    rp.add_argument("--models", default=default_models)
+    rp.add_argument("--config", help="report config (default: config/report.toml)")
+    rp.add_argument("--cases", help="override the cases JSONL (repo-relative)")
+    rp.add_argument("--results-dir", help="override the results directory (repo-relative)")
+    rp.add_argument("--grades-dir", help="override the grades directory (repo-relative)")
+    rp.add_argument("--labels", help="override the human note labels CSV (repo-relative)")
+    rp.add_argument("--ledger", help="override the cost ledger JSONL (repo-relative)")
+    rp.add_argument("--out-dir", help="override the output directory (repo-relative)")
+    rp.add_argument("--models", help="comma-separated contestant keys")
+    rp.add_argument(
+        "--check",
+        action="store_true",
+        help="regenerate in memory and fail if the committed report differs (V-10)",
+    )
+    rp.add_argument(
+        "--s1-minimal",
+        action="store_true",
+        help="write S-1's minimal report instead (needs --cases, --results-dir, --out)",
+    )
+    rp.add_argument("--out", help="output file for --s1-minimal")
     rp.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
     rp.add_argument("--budget-config", default=str(ROOT / "config/budget.yaml"))
     rp.set_defaults(func=cmd_report)
