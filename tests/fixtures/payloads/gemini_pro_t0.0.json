@@ -1,0 +1,40 @@
+{
+ "contents": [
+  {
+   "parts": [
+    {
+     "text": "{\"case_id\": \"FCB-0001\", \"evidence\": [{\"evidence_id\": \"E1\"}]}"
+    }
+   ],
+   "role": "user"
+  }
+ ],
+ "generationConfig": {
+  "maxOutputTokens": 16384,
+  "responseJsonSchema": {
+   "properties": {
+    "decision": {
+     "enum": [
+      "ESCALATE",
+      "CLEAR"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "decision"
+   ],
+   "type": "object"
+  },
+  "responseMimeType": "application/json",
+  "temperature": 0.0
+ },
+ "systemInstruction": {
+  "parts": [
+   {
+    "text": "You are a test system prompt."
+   }
+  ],
+  "role": "user"
+ }
+}
