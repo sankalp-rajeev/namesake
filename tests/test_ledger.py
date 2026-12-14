@@ -114,3 +114,37 @@ def test_fake_mode_costs_zero_for_real_models(tmp_path):
             )
         )
         assert comp.cost_usd == 0.0 and led.spent("google") == 0.0
+
+
+def test_interrupted_holds_count_once_on_restart(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    with Ledger(path, {"google": 0.005}) as ledger:
+        ledger.reserve(PRICED, 1000, 1000, purpose="grader", ref="FCB-0001")
+        # Provider may have been billed. No record or release before losing the process.
+    for _ in range(2):
+        with Ledger(path, {"google": 0.005}) as ledger:
+            assert ledger.spent("google") == pytest.approx(0.003)
+            with pytest.raises(BudgetExceeded):
+                ledger.reserve(PRICED, 1000, 1000)
+    row = json.loads(path.read_text())
+    assert row["estimated"] and row["ref"] == "FCB-0001" and row["purpose"] == "grader"
+
+
+def test_crash_between_charge_and_hold_removal_does_not_double_bill(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    journal = path.with_suffix(".jsonl.pending")
+    with Ledger(path, {"google": 1.0}) as ledger:
+        hold = ledger.reserve(PRICED, 1000, 1000)
+        outstanding = journal.read_bytes()
+        ledger.record(hold, 100, 100, purpose="test")
+    journal.write_bytes(outstanding)
+    with Ledger(path, {"google": 1.0}) as ledger:
+        assert ledger.spent("google") == pytest.approx(0.0003)
+    assert len(path.read_text().splitlines()) == 1
+
+
+def test_r5_limits():
+    from bench.config import load_budget, load_models
+
+    assert load_budget().caps == {"google": 55, "deepseek": 5}
+    assert all(m.max_output_tokens == 16384 for m in load_models().values())

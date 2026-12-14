@@ -12,16 +12,19 @@ import asyncio
 import contextlib
 import json
 import os
-from collections.abc import Callable
+import time
+from collections import defaultdict
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from bench.client import Client
-from bench.ledger import BudgetExceeded, max_output_tokens
+from bench.ledger import BudgetExceeded, estimate_input_tokens, max_output_tokens
+from bench.run.preflight import preflight
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.schema import RESPONSE_SCHEMA, validate_case
 
-THINKING_SETTING = "provider_default"  # thinking config is never sent (A-5)
+THINKING_SETTING = "default"  # thinking config is never sent (A-5; §5.5 r5 value `default`)
 
 
 def result_key(row: dict) -> tuple:
@@ -29,14 +32,22 @@ def result_key(row: dict) -> tuple:
 
 
 def repair_tail(path: Path) -> bool:
-    """Drop a final line cut off by a crash mid-append (no trailing newline). True if repaired."""
+    """Repair an unterminated final line after a crash mid-append."""
     if not path.exists() or path.stat().st_size == 0:
         return False
     data = path.read_bytes()
     if data.endswith(b"\n"):
         return False
     cut = data.rfind(b"\n") + 1
-    path.write_bytes(data[:cut])
+    # Never rewrite the valid prefix. Preserve a complete JSON row missing only LF.
+    with path.open("r+b") as f:
+        try:
+            json.loads(data[cut:])
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            f.truncate(cut)
+        else:
+            f.seek(0, os.SEEK_END)
+            f.write(b"\n")
     return True
 
 
@@ -44,19 +55,21 @@ def load_rows(path: Path) -> list[dict]:
     """Rows of a results file. A truncated final line (crash mid-append) is ignored."""
     if not path.exists():
         return []
-    text = path.read_text(encoding="utf-8")
-    lines = text.split("\n")
+    lines = path.read_bytes().split(b"\n")
     complete, tail = lines[:-1], lines[-1]
     rows = [json.loads(line) for line in complete if line.strip()]
     if tail.strip():
         # A partial last line is skipped; repair_tail() removes it before the next append.
-        with contextlib.suppress(json.JSONDecodeError):
+        with contextlib.suppress(json.JSONDecodeError, UnicodeDecodeError):
             rows.append(json.loads(tail))
     return rows
 
 
 @dataclass
 class RunSummary:
+    wall_seconds: float = 0.0
+    versions: dict[str, set[str]] = field(default_factory=dict)
+    fingerprints: dict[str, set[str]] = field(default_factory=dict)
     planned: int = 0
     skipped_existing: int = 0
     written: int = 0
@@ -79,6 +92,9 @@ async def run_all(
     temperature: float | None = None,
     log: Callable[[str], None] = print,
 ) -> RunSummary:
+    start = time.monotonic()
+    if runs <= 0 or concurrency <= 0 or (limit is not None and limit < 0):
+        raise ValueError("runs and concurrency must be positive, limit must be nonnegative")
     out_dir.mkdir(parents=True, exist_ok=True)
     model_keys = list(dict.fromkeys(model_keys))  # a repeated key must not double-call
     ids = [c["case_id"] for c in cases]
@@ -87,6 +103,23 @@ async def run_all(
     for case in cases:
         validate_case(case)
     summary = RunSummary()
+
+    def observe(row: dict) -> None:
+        for name, groups in (
+            ("model_version", summary.versions),
+            ("system_fingerprint", summary.fingerprints),
+        ):
+            value = row.get(name)
+            if name == "model_version" and not value:
+                raise ValueError(f"missing model_version for {result_key(row)}")
+            if not value:
+                continue
+            group = groups.setdefault(row["model_key"], set())
+            if value not in group:
+                group.add(value)
+                if len(group) > 1:
+                    log(f"WARNING: mixed {name} for {row['model_key']}: {sorted(group)}")
+
     done: set[tuple] = set()
     for mk in model_keys:
         path = out_dir / f"{mk}.jsonl"
@@ -97,6 +130,20 @@ async def run_all(
                 raise ValueError(
                     f"{path} contains fake-mode rows; refusing to resume a paid run into it"
                 )
+            if (
+                client.fake
+                and not row.get("error")
+                and not str(row["model_version"]).startswith("fake:")
+            ):
+                raise ValueError(f"{path} contains real rows, refusing to mix with fake results")
+            if row["model_key"] != mk or result_key(row) in done:
+                raise ValueError(f"unexpected or duplicate result key {result_key(row)}")
+            if row["prompt_version"] == PROMPT_VERSION:
+                if row.get("max_output_tokens") != max_output_tokens(client.models[mk]) or (
+                    row.get("temperature") != temperature or row.get("thinking") != THINKING_SETTING
+                ):
+                    raise ValueError(f"cannot resume with different generation settings in {path}")
+                observe(row)
             done.add(result_key(row))
 
     jobs: list[tuple[int, dict, str]] = []
@@ -112,20 +159,45 @@ async def run_all(
         jobs = jobs[:limit]
     summary.planned = len(jobs)
 
-    sems = {
-        p: asyncio.Semaphore(concurrency) for p in {client.models[m].provider for m in model_keys}
-    }
-    files = {mk: open(out_dir / f"{mk}.jsonl", "a", encoding="utf-8") for mk in model_keys}  # noqa: SIM115
-    stop = asyncio.Event()
+    # Build once per case, including for all five repetitions. Fake transport still
+    # simulates two independent pools with the Gemini models sharing one limit.
+    models = client.configured_models
+    prompts = {}
+    sizes = {}
+    schema = json.dumps(RESPONSE_SCHEMA)
+    inputs = defaultdict(list)
+    pools = defaultdict(list)
+    for run_idx, case, mk in jobs:
+        cid = case["case_id"]
+        if cid not in prompts:
+            prompts[cid] = build_prompt(case)
+            sizes[cid] = estimate_input_tokens(*prompts[cid], schema)
+        inputs[mk].append(sizes[cid])
+        pools[models[mk].provider].append((run_idx, cid, mk))
+    try:
+        preflight(models, inputs, client.ledger, concurrency, load_rows, log)
+    except BudgetExceeded as exc:
+        summary.budget_exceeded = str(exc)
+        summary.wall_seconds = time.monotonic() - start
+        return summary
 
-    async def one(run_idx: int, case: dict, mk: str) -> None:
-        async with sems[client.models[mk].provider]:
+    stop = asyncio.Event()
+    total = summary.skipped_existing + summary.planned
+
+    def progress() -> None:
+        elapsed = time.monotonic() - start
+        count = summary.skipped_existing + summary.written
+        log(
+            f"{count}/{total} rows ({count / max(total, 1):.1%}), "
+            f"{summary.errors} errors, {summary.parse_failures} parse failures, "
+            f"${summary.cost_usd:.4f}, wall {elapsed:.2f}s"
+        )
+
+    async def worker(pool: Iterator[tuple[int, str, str]]) -> None:
+        for run_idx, cid, mk in pool:
             if stop.is_set():
                 return
-            key = (case["case_id"], mk, run_idx, PROMPT_VERSION)
-            if key in done:
-                return
-            system, user = build_prompt(case)
+            system, user = prompts[cid]
             try:
                 comp = await client.complete(
                     mk,
@@ -134,7 +206,7 @@ async def run_all(
                     RESPONSE_SCHEMA,
                     temperature=temperature,
                     purpose="contestant",
-                    ref=f"{case['case_id']}/r{run_idx}",
+                    ref=f"{cid}/r{run_idx}/{PROMPT_VERSION}",
                 )
             except BudgetExceeded as exc:
                 if not stop.is_set():
@@ -143,7 +215,7 @@ async def run_all(
                 stop.set()
                 return
             row = {
-                "case_id": case["case_id"],
+                "case_id": cid,
                 "model_key": mk,
                 "model_version": comp.model_version,
                 "run_idx": run_idx,
@@ -152,6 +224,7 @@ async def run_all(
                 # Generation settings, recorded per row (A-5, owner decision 2026-12-14).
                 "max_output_tokens": max_output_tokens(client.models[mk]),
                 "thinking": THINKING_SETTING,
+                "finish_reason": comp.finish_reason,
                 "system_fingerprint": comp.system_fingerprint,
                 "started_at": comp.started_at,
                 "latency_ms": comp.latency_ms,
@@ -166,18 +239,27 @@ async def run_all(
             files[mk].write(json.dumps(row, ensure_ascii=False) + "\n")
             files[mk].flush()
             os.fsync(files[mk].fileno())
-            done.add(key)
+            observe(row)
             summary.written += 1
             summary.by_model[mk] = summary.by_model.get(mk, 0) + 1
             summary.cost_usd += comp.cost_usd
             summary.errors += comp.error is not None
             summary.parse_failures += comp.parse_error is not None
-            if summary.written % 25 == 0:
-                log(f"  {summary.written}/{summary.planned} rows, ${summary.cost_usd:.4f}")
+            if summary.written % 25 == 0 and summary.written != summary.planned:
+                progress()
 
-    try:
-        await asyncio.gather(*(one(*j) for j in jobs))
-    finally:
-        for fh in files.values():
-            fh.close()
+    progress()
+    with contextlib.ExitStack() as stack:
+        files = {
+            mk: stack.enter_context((out_dir / f"{mk}.jsonl").open("a", encoding="utf-8"))
+            for mk in model_keys
+        }
+        async with asyncio.TaskGroup() as group:
+            for pending in pools.values():
+                # Iterating a single shared iterator assigns each key to one worker.
+                pool = iter(pending)
+                for _ in range(min(concurrency, len(pending))):
+                    group.create_task(worker(pool))
+    summary.wall_seconds = time.monotonic() - start
+    progress()
     return summary

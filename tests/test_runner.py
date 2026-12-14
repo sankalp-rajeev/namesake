@@ -20,6 +20,7 @@ ROW_KEYS = {
     "temperature",
     "max_output_tokens",
     "thinking",
+    "finish_reason",
     "system_fingerprint",
     "started_at",
     "latency_ms",
@@ -137,3 +138,121 @@ def test_paid_run_refuses_a_directory_with_fake_rows(tmp_path):
         client = Client(SPECS, led, fake=False, providers={"fake": FakeProvider()})
         with pytest.raises(ValueError, match="fake-mode rows"):
             asyncio.run(run_all(cases, ["a", "b"], 2, client, tmp_path / "res", log=lambda m: None))
+
+
+def test_resume_checks_versions_and_fingerprints(tmp_path):
+    cases = [b.case for b in generate(2)]
+    go(tmp_path, cases, runs=1)
+    path = tmp_path / "res/a.jsonl"
+    rows = load_rows(path)
+    rows[0].update(model_version="fake:other", system_fingerprint="a")
+    rows[1].update(system_fingerprint="b")
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    messages = []
+    with Ledger(tmp_path / "l.jsonl", {"google": 1.0}) as ledger:
+        client = Client(SPECS, ledger, fake=True)
+        summary = asyncio.run(run_all(cases, ["a"], 2, client, path.parent, log=messages.append))
+    assert summary.versions == {"a": {"fake:other", "fake:a-id"}}
+    assert summary.fingerprints == {"a": {"a", "b"}}
+    assert any("mixed model_version" in m for m in messages)
+    assert any("mixed system_fingerprint" in m for m in messages)
+    assert any("4/4 rows" in m and "wall" in m for m in messages)
+
+
+def test_resume_preserves_complete_final_row_and_repairs_partial_utf8(tmp_path):
+    cases = [b.case for b in generate(2)]
+    go(tmp_path, cases, runs=1)
+    a, b = (tmp_path / "res" / f"{m}.jsonl" for m in ("a", "b"))
+    a.write_bytes(a.read_bytes().rstrip(b"\n"))
+    b.write_bytes(b.read_bytes() + b'{"x":"\xc3')
+    assert go(tmp_path, cases, runs=1).written == 0
+    assert a.read_bytes().endswith(b"\n") and b.read_bytes().endswith(b"\n")
+    assert len(all_rows(tmp_path)) == 4
+
+
+def test_preflight_skips_existing_and_stops_before_any_calls(tmp_path):
+    from bench.config import load_models
+
+    models = load_models()
+    cases = [b.case for b in generate(3)]
+    provider = FakeProvider()
+    path = tmp_path / "fake.jsonl"
+    with Ledger(path, {"google": 0.9}) as ledger:
+        client = Client(models, ledger, fake=True, providers={"fake": provider})
+        args = (cases, ["gemini_pro"], 1, client, tmp_path / "res")
+        # Three simultaneous Argon worst cases exceed the remaining budget.
+        blocked = asyncio.run(run_all(*args))
+        assert blocked.budget_exceeded and not provider.calls and not path.read_bytes()
+        assert asyncio.run(run_all(*args, limit=2)).written == 2
+        # An existing hold reduces the available balance before a resume.
+        reserved = ledger.reserve(models["gemini_pro"], 100, 30000)
+        assert asyncio.run(run_all(*args)).budget_exceeded
+        assert len(provider.calls) == 2
+        ledger.release(reserved)
+        resumed = asyncio.run(run_all(*args))
+        assert resumed.written == 1 and resumed.skipped_existing == 2
+        assert len(provider.calls) == 3
+
+
+def test_provider_limits_even_in_fake_mode(tmp_path):
+    from collections import Counter
+
+    from bench.config import load_models
+
+    models = load_models()
+    active, peaks = Counter(), Counter()
+    prompts = {}
+
+    class Measured(FakeProvider):
+        async def generate(self, spec, system, user, schema, temperature):
+            name = models[spec.key].provider
+            active[name] += 1
+            peaks[name] = max(active[name], peaks[name])
+            cid = json.loads(user.split("\n", 1)[1])["case_id"]
+            prompts.setdefault(cid, set()).add((system, user))
+            await asyncio.sleep(0)
+            active[name] -= 1
+            return await super().generate(spec, system, user, schema, temperature)
+
+    cases = [b.case for b in generate(10)]
+    with Ledger(tmp_path / "l.jsonl", {"google": 55, "deepseek": 5}) as ledger:
+        client = Client(models, ledger, fake=True, providers={"fake": Measured()})
+        summary = asyncio.run(run_all(cases, list(models), 2, client, tmp_path / "res"))
+    assert peaks == {"vertex": 8, "deepseek": 8}
+    assert summary.written == 60 and summary.errors == 0
+    assert len(prompts) == 10 and all(len(p) == 1 for p in prompts.values())
+
+
+def test_preflight_uses_measured_tokens_for_remaining_spend(tmp_path):
+    from bench.config import load_models
+
+    models = load_models()
+    cases = [b.case for b in generate(30)]
+    provider = FakeProvider()
+    path = tmp_path / "ledger.jsonl"
+    # The outstanding cost alone exceeds $1 at S-1's Argon mean.
+    path.write_text(json.dumps({"bucket": "google", "cost_usd": 54.0}) + "\n")
+    with Ledger(path, {"google": 55}) as ledger:
+        client = Client(models, ledger, fake=True, providers={"fake": provider})
+        summary = asyncio.run(
+            run_all(cases, ["gemini_pro"], 5, client, tmp_path / "out", concurrency=1)
+        )
+        assert summary.budget_exceeded and "preflight" in summary.budget_exceeded
+        assert ledger.spent("google") == 54 and not provider.calls
+
+
+def test_resume_refuses_duplicate_rows_or_changed_settings(tmp_path):
+    import pytest
+
+    cases = [b.case for b in generate(1)]
+    go(tmp_path, cases, runs=1)
+    path = tmp_path / "res/a.jsonl"
+    data = path.read_text()
+    path.write_text(data + data)
+    with pytest.raises(ValueError, match="duplicate result"):
+        go(tmp_path, cases, runs=2)
+    row = json.loads(data)
+    row["max_output_tokens"] *= 2
+    path.write_text(json.dumps(row) + "\n")
+    with pytest.raises(ValueError, match="generation settings"):
+        go(tmp_path, cases, runs=2)

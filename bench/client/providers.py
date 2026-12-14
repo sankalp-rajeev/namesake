@@ -40,6 +40,7 @@ class ProviderResponse:
     output_tokens: int  # visible output + billed thinking tokens
     system_fingerprint: str | None = None
     usage: dict | None = None  # provider-reported token breakdown, kept in the ledger row
+    finish_reason: str | None = None  # normalised: "stop", "length" (output limit) or provider's
 
 
 class Provider(Protocol):
@@ -85,7 +86,10 @@ class VertexProvider:
             vertexai=True,
             project=project,
             location=location,
-            http_options=types.HttpOptions(timeout=TIMEOUT_S * 1000),
+            # Only Client.complete retries, so every attempt goes through the ledger.
+            http_options=types.HttpOptions(
+                timeout=TIMEOUT_S * 1000, retry_options=types.HttpRetryOptions(attempts=1)
+            ),
         )
 
     async def generate(self, spec, system, user, schema, temperature):
@@ -117,7 +121,7 @@ class VertexProvider:
         except (gauth.RefreshError, gauth.DefaultCredentialsError) as exc:
             raise PermanentError(f"vertex auth: {exc}") from exc
         except (*_http_transport_errors(), gauth.TransportError, TimeoutError, OSError) as exc:
-            raise TransientError(f"vertex transport: {exc!r}") from exc
+            raise TransientError(f"vertex transport: {exc!r}", billed=True) from exc
         um = resp.usage_metadata
         usage = {}
         if um:
@@ -145,8 +149,13 @@ class VertexProvider:
             text = resp.text or ""
         except Exception:  # blocked / no candidates
             text = ""
+        finish = None
+        if getattr(resp, "candidates", None):
+            raw = getattr(resp.candidates[0], "finish_reason", None)
+            name = getattr(raw, "name", None) or (str(raw) if raw is not None else None)
+            finish = {"STOP": "stop", "MAX_TOKENS": "length"}.get(name, name and name.lower())
         return ProviderResponse(
-            text, resp.model_version or spec.model_id, in_tok, out_tok, None, usage or None
+            text, resp.model_version or spec.model_id, in_tok, out_tok, None, usage or None, finish
         )
 
 
@@ -181,8 +190,8 @@ class DeepSeekProvider:
                 response_format={"type": "json_object"},
                 **kwargs,
             )
-        except (openai.APITimeoutError, openai.APIConnectionError, openai.RateLimitError) as exc:
-            raise TransientError(f"deepseek: {exc!r}") from exc
+        except (openai.APITimeoutError, openai.APIConnectionError) as exc:
+            raise TransientError(f"deepseek: {exc!r}", billed=True) from exc
         except openai.APIStatusError as exc:
             if _retryable_status(exc.status_code):
                 raise TransientError(f"deepseek {exc.status_code}: {exc.message}") from exc
@@ -205,7 +214,13 @@ class DeepSeekProvider:
                 "prompt_cache_miss_tokens": getattr(usage, "prompt_cache_miss_tokens", None),
             }
         return ProviderResponse(
-            text, resp.model, in_tok, out_tok, resp.system_fingerprint, ds_usage
+            text,
+            resp.model or spec.model_id,
+            in_tok,
+            out_tok,
+            resp.system_fingerprint,
+            ds_usage,
+            finish_reason=resp.choices[0].finish_reason if resp.choices else None,
         )
 
 
@@ -256,4 +271,5 @@ class FakeProvider:
             model_version=f"fake:{spec.model_id}",
             input_tokens=math.ceil(len(system + user) / 4),
             output_tokens=math.ceil(len(text) / 4),
+            finish_reason="stop",
         )
