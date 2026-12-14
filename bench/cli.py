@@ -57,15 +57,26 @@ def cmd_run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    load_dotenv()
-    models = load_models(args.models_config)
-    budget = load_budget(args.budget_config)
+    if not fake:
+        load_dotenv()
+    try:
+        models = load_models(args.models_config)
+        budget = load_budget(args.budget_config)
+    except (OSError, ValueError) as exc:
+        print(f"invalid run configuration: {exc}", file=sys.stderr)
+        return 2
     keys = [k.strip() for k in args.models.split(",") if k.strip()]
     unknown = [k for k in keys if k not in models]
+    if not keys:
+        print("at least one model is required", file=sys.stderr)
+        return 2
     if unknown:
         print(f"unknown model keys: {unknown}", file=sys.stderr)
         return 2
     if not fake:
+        if any(models[k].max_output_tokens != 16384 for k in keys):
+            print("Paid runs require max_output_tokens=16384 (D-13)", file=sys.stderr)
+            return 2
         unpriced = [k for k in keys if models[k].price_in is None or models[k].price_out is None]
         if unpriced:
             print(f"refusing: no configured price for {unpriced} (NFR-1)", file=sys.stderr)
@@ -80,6 +91,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     out_dir = Path(args.out_dir) if args.out_dir else (ROOT / ".fake" / "results" if fake else None)
     if out_dir is None:
         print("--out-dir is required for paid runs", file=sys.stderr)
+        return 2
+    if out_dir.resolve() == (ROOT / "results/s1").resolve():
+        print("Refusing to overwrite the S-1 measurements", file=sys.stderr)
         return 2
     cases = [
         json.loads(x)
@@ -109,6 +123,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     out_dir,
                     concurrency=args.concurrency,
                     limit=args.limit,
+                    log=lambda line: print(line, flush=True),
                 )
             )
         except (UnpricedModel, ValueError) as exc:
@@ -118,7 +133,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(
         f"planned {summary.planned}, skipped (already present) {summary.skipped_existing}, "
         f"written {summary.written} {summary.by_model}, errors {summary.errors}, "
-        f"parse failures {summary.parse_failures}, cost ${summary.cost_usd:.4f}"
+        f"parse failures {summary.parse_failures}, cost ${summary.cost_usd:.4f}, "
+        f"wall {summary.wall_seconds:.2f}s"
     )
     print(
         "ledger totals after: "

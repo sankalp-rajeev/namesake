@@ -47,6 +47,7 @@ class Completion:
     cost_usd: float
     started_at: str
     system_fingerprint: str | None = None
+    finish_reason: str | None = None
 
 
 def parse_response(text: str, schema: dict) -> tuple[dict | None, str | None]:
@@ -86,6 +87,7 @@ class Client:
         self.timeout_s = timeout_s
         self._sleep = sleep
         self._rng = random.Random(jitter_seed)
+        self.configured_models = models  # retain prices and provider pools in offline runs
         if self.fake:
             # Fake output costs $0 for real models; explicit "fake" models keep their test prices.
             models = {
@@ -117,7 +119,7 @@ class Client:
     ) -> Completion:
         spec = self.models[model_key]
         provider = self.provider_for(spec)
-        est_in = estimate_input_tokens(system, user)
+        est_in = estimate_input_tokens(system, user, json.dumps(response_schema))
         max_out = max_output_tokens(spec)
         started_at = datetime.now(UTC).isoformat(timespec="milliseconds")
         t0 = time.monotonic()
@@ -125,7 +127,9 @@ class Client:
         last_error: str | None = None
 
         for attempt in range(MAX_RETRIES + 1):
-            res = self.ledger.reserve(spec, est_in, max_out)  # BudgetExceeded propagates
+            res = self.ledger.reserve(
+                spec, est_in, max_out, purpose=purpose, ref=ref
+            )  # BudgetExceeded propagates
             t_attempt = time.monotonic()
             try:
                 resp = await asyncio.wait_for(
@@ -184,8 +188,12 @@ class Client:
                     purpose=purpose,
                     ref=ref,
                     usage=resp.usage,
+                    # A response without usage must not turn into a free call.
+                    charge_reservation=resp.input_tokens == 0 and resp.output_tokens == 0,
                 )
                 parsed, parse_error = parse_response(resp.text, response_schema)
+                if (resp.finish_reason or "").upper() in {"MAX_TOKENS", "LENGTH"}:
+                    parsed, parse_error = None, f"output limit reached ({resp.finish_reason})"
                 return Completion(
                     text=resp.text,
                     parsed=parsed,
@@ -198,6 +206,7 @@ class Client:
                     cost_usd=round(total_cost, 8),
                     started_at=started_at,
                     system_fingerprint=resp.system_fingerprint,
+                    finish_reason=resp.finish_reason,
                 )
             if attempt < MAX_RETRIES:
                 await self._sleep(backoff_seconds(attempt, self._rng))

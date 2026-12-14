@@ -1,9 +1,8 @@
 # Contestants and graders (PRD §5.5 Config, OD-1). Prices are USD per 1M tokens; output
 # prices include thinking tokens. A model with a null price is refused by the ledger (NFR-1).
 #
-# Approved by the owner on 2026-12-14 for S-1 (IDs, prices, max_output_tokens 32,768,
-# thinking at provider default, deepseek-flash alias accepted).
-#
+# Approved by the owner on 2026-12-14 for S-1 (IDs, prices, thinking at provider default,
+# deepseek-flash alias accepted). PRD r5 (D-13): max_output_tokens 16,384 per call.
 # max_output_tokens: sent on every request and used by the ledger as the worst case for each
 # reservation, so a cap can't be passed. Gemini auto-continuation is disabled in the client.
 # Thinking: provider default for every model (not sent); recorded on each result row.
@@ -24,7 +23,7 @@ models:
     batch_price_in: 0.75     # Batch/Flex list rate from 2027-01-01 (intro $0.375 through 2026-12-31)
     batch_price_out: 3.75
     bucket: google
-    max_output_tokens: 32768
+    max_output_tokens: 16384
   gemini_pro:
     provider: vertex
     model_id: gemini-4-argon
@@ -39,7 +38,7 @@ models:
     batch_price_in: 2.00     # Batch/Deferred, global
     batch_price_out: 10.00
     bucket: google
-    max_output_tokens: 32768
+    max_output_tokens: 16384
   deepseek_flash:
     provider: deepseek
     model_id: deepseek-flash
@@ -51,4 +50,4 @@ models:
     price_in: 0.30
     price_out: 1.20
     bucket: deepseek
-    max_output_tokens: 32768
+    max_output_tokens: 16384

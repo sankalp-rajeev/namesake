@@ -227,7 +227,12 @@ def test_vertex_bills_unitemised_tokens_as_output():
         cached_content_token_count=None,
         total_token_count=3000,
     )
-    resp = SimpleNamespace(usage_metadata=um, text='{"x": 1}', model_version="gemini-x")
+    resp = SimpleNamespace(
+        usage_metadata=um,
+        text='{"x": 1}',
+        model_version="gemini-x",
+        candidates=[SimpleNamespace(finish_reason=types.FinishReason.MAX_TOKENS)],
+    )
 
     class Models:
         async def generate_content(self, model, contents, config):
@@ -240,3 +245,42 @@ def test_vertex_bills_unitemised_tokens_as_output():
     out = run(vp.generate(spec, "s", "u", RESPONSE_SCHEMA, None))
     assert out.input_tokens == 1000 and out.output_tokens == 2000
     assert out.usage["unitemised_billed_as_output"] == 1800
+    assert out.finish_reason == "length"
+
+
+@pytest.mark.parametrize("reason", ["length", "MAX_TOKENS"])
+def test_output_limit_is_a_parse_failure_even_for_valid_prefix(tmp_path, reason):
+    from bench.client.providers import ProviderResponse
+
+    class CutOff:
+        async def generate(self, *args):
+            return ProviderResponse('{"ok":true}', "model", 5, 100, finish_reason=reason)
+
+    client, ledger = _client_with(tmp_path, CutOff())
+    with ledger:
+        completion = run(client.complete("m", "s", "u", {"type": "object"}))
+    assert completion.text == '{"ok":true}' and completion.parsed is None
+    assert completion.finish_reason == reason and reason in completion.parse_error
+    assert completion.error is None and completion.output_tokens == 100
+
+
+@pytest.mark.parametrize("code,retry", [(408, True), (429, True), (503, True), (403, False)])
+def test_status_retry_policy(code, retry):
+    from bench.client.providers import _retryable_status
+
+    assert _retryable_status(code) is retry
+
+
+def test_missing_provider_usage_charges_the_reservation(tmp_path):
+    from bench.client.providers import ProviderResponse
+    from bench.ledger import cost_usd, estimate_input_tokens
+
+    class NoUsage:
+        async def generate(self, *args):
+            return ProviderResponse("{}", "model", 0, 0)
+
+    client, ledger = _client_with(tmp_path, NoUsage())
+    with ledger:
+        result = run(client.complete("m", "s", "u", {}))
+        expected = cost_usd(SPEC, estimate_input_tokens("s", "u", "{}"), 100)
+        assert ledger.spent("google") == result.cost_usd == pytest.approx(expected)

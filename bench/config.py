@@ -54,6 +54,9 @@ def load_models(path: Path | str = ROOT / "config/models.yaml") -> dict[str, Mod
 def load_budget(path: Path | str = ROOT / "config/budget.yaml") -> Budget:
     raw = yaml.safe_load(Path(path).read_text())
     caps = {str(k): float(v) for k, v in raw["caps"].items()}
+    for bucket, maximum in (("google", 55), ("deepseek", 5)):
+        if bucket in caps and not 0 <= caps[bucket] <= maximum:
+            raise ValueError(f"{bucket} cap must be between $0 and ${maximum} (D-13)")
     return Budget(caps=caps, ledger_path=ROOT / raw["ledger_path"])
 
 

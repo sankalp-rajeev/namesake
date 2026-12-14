@@ -3,7 +3,7 @@
 Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f593b0`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-4 grader** on `s4-grader`, offline evidence in [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2).
+**S-3 full runner** on `s3-full-run`. Offline V-6 passed. The paid run is on hold.
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
@@ -12,7 +12,7 @@ Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f5
 | S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged, V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
 | S-2 | Pending dataset and hand-check | V-2, V-3, V-4, V-14 | — |
 | S-3 | Offline proof passed, paid run pending | V-6 (fake) | [PR #6](https://github.com/sankalp-rajeev/namesake/pull/6) |
-| S-4 | Build tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
+| S-4 | Merged as `ac3e81a`, tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
 | S-5 | [PR #5](https://github.com/sankalp-rajeev/namesake/pull/5) merged as `64a58d8` | V-9 ✅, V-10 ✅ | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
 | S-6 | Not started | V-12 | — |
 
@@ -137,3 +137,10 @@ Branch `s5-report`, rebased onto `origin/main` c4e7f09 (S-1 + PRD r5). FR-4, FR-
 - Rebased onto r5. The single prompt module uses the shared SOP and nested allow-lists. Both graders call the S-1 client with temperature zero. Each grade records `temperature_applied` as `ignored` under the configured provider defaults.
 - `BENCH_FAKE=1` on the 90 real S-1 notes wrote 90 unique Gemini Flash grades and 60 DeepSeek Flash grades. The 60 matched the blind CSV exactly (20 per contestant). No errors. Resume skipped all 150. Cost $0.
 - V-8 still needs S-3 run 0, approved real grading, owner labels, and S-5 agreement estimates. The batch spike is retained as the record of the rejected option (D-13).
+
+### 2026-12-14 — S-3 offline verification
+- FR-2, FR-6 to FR-8, NFR-1, NFR-2 and D-13. Eight workers per provider, shared by the two Gemini models. The runner builds each prompt once and records finish reasons, progress, version changes and elapsed time. Output is capped at 16,384 tokens with default thinking.
+- Preflight logs its token source and prices remaining contestant keys from V-14 in `results/s2_calibration/`. It falls back to `results/s1/` only when calibration result files are absent. A missing or unusable model sample in an existing calibration stops dispatch. It includes the extra cost of the largest simultaneous reservations and checks against the remaining $55 Google and $5 DeepSeek caps. Each attempt reserves before calling. A restart counts unresolved paid reservations at worst case, which can overstate spend.
+- V-6 on 300 template cases with `BENCH_FAKE=1`. Sent SIGKILL to `bench run` after 2,250 persisted rows. Rerunning the same command skipped 2,250 and wrote 2,250 in 15.91 s. Both invocations took 31.08 s combined. Verified 1,500 rows per model, 4,500 unique keys, zero duplicates, errors, parse failures or missing versions. A third invocation wrote zero rows. Cost $0.
+- Reproduce with `env -u PYTHONPATH BENCH_FAKE=1 uv run pytest -qs tests/test_v6.py`. After rebasing onto `ac3e81a`, all 272 tests passed. Ruff, the lockfile check and `bench report --check` passed. Fake grading wrote 150 unique grades and skipped all 150 on resume.
+- No paid calls. The projection excludes future grading. The CLI proof used S-1 because real calibration results were absent. In a fixture with five Argon calls and a $0.50 cap, S-1 projected $0.05 and fit with headroom. V-14 projected $0.30 and exceeded the cap with headroom, so zero calls were made. Production cost, error rate and the three-hour target remain unverified until the gated run.

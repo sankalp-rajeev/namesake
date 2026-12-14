@@ -1,0 +1,74 @@
+"""Price outstanding calls from hardened V-14 cases, falling back to S-1 (D-13)."""
+
+from collections import defaultdict
+from collections.abc import Callable
+from heapq import nlargest
+from pathlib import Path
+
+from bench.config import ROOT, ModelSpec
+from bench.ledger import BudgetExceeded, Ledger, cost_usd, max_output_tokens
+
+S1_RESULTS = ROOT / "results/s1"
+S2_RESULTS = ROOT / "results/s2_calibration"
+
+
+def mean_cost(spec: ModelSpec, rows: list[dict]) -> float:
+    """Reprice actual token counts, including thinking, at the configured rates."""
+    costs = []
+    for row in rows:
+        if row["model_key"] != spec.key or row["model_version"] != spec.model_id:
+            raise ValueError(f"unexpected measurement model for {spec.key}")
+        if row["error"] or row["run_idx"] != 0:
+            continue
+        inp, out = row["input_tokens"], row["output_tokens"]
+        if type(inp) is not int or type(out) is not int or inp <= 0 or out < 0:
+            raise ValueError(f"invalid token counts for {spec.key}")
+        costs.append(cost_usd(spec, inp, out))
+    if not costs:
+        raise ValueError(f"no usable token measurements for {spec.key}")
+    return sum(costs) / len(costs)
+
+
+def preflight(
+    models: dict[str, ModelSpec],
+    inputs: dict[str, list[int]],
+    ledger: Ledger,
+    concurrency: int,
+    load_rows: Callable[[Path], list[dict]],
+    log: Callable[[str], None],
+) -> None:
+    """Use measured means plus the excess cost of the largest simultaneous holds."""
+    projected = defaultdict(float)
+    extra = defaultdict(list)
+    # Select once for the whole run. Never mask partial calibration data by
+    # silently substituting cheaper template measurements for a missing model.
+    if any(S2_RESULTS.glob("*.jsonl")):
+        source, label = S2_RESULTS, "S-2 V-14"
+    else:
+        source, label = S1_RESULTS, "S-1"
+    for key, sizes in inputs.items():
+        spec = models[key]
+        if spec.provider == "fake":  # explicitly priced unit-test doubles have no measurements
+            continue
+        if not projected:
+            log(f"Preflight token source: {label} ({source})")
+        mean = mean_cost(spec, load_rows(source / f"{key}.jsonl"))
+        projected[spec.bucket] += len(sizes) * mean
+        for size in sizes:
+            worst = cost_usd(spec, size, max_output_tokens(spec))
+            extra[spec.bucket, spec.provider].append(max(0.0, worst - mean))
+
+    over = []
+    for bucket, estimate in projected.items():
+        headroom = sum(
+            sum(nlargest(concurrency, amounts)) for (b, _), amounts in extra.items() if b == bucket
+        )
+        remaining = ledger.caps.get(bucket, 0) - ledger.spent(bucket) - ledger.reserved(bucket)
+        log(
+            f"{label} projection {bucket}: ${estimate:.4f} remaining calls + "
+            f"${headroom:.4f} in-flight headroom, ${remaining:.4f} available"
+        )
+        if estimate + headroom > remaining:
+            over.append(bucket)
+    if over:
+        raise BudgetExceeded(f"preflight exceeds remaining budget for {', '.join(over)}")
