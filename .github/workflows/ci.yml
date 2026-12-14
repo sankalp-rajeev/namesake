@@ -32,4 +32,14 @@ jobs:
           uv run ruff format --check .
       - name: Pytest (fake mode)
         run: uv run pytest -q
-      # The report-staleness job (V-10) is added in S-5.
+
+      # V-10: regenerate report/ from the committed inputs and fail if it differs from the
+      # committed copy (stale, hand-edited, or not byte-identical on a clean machine). Kept in
+      # this job so the required lint-and-test check enforces it.
+      - name: Report is up to date (bench report --check)
+        run: uv run bench report --check
+      - name: Report regenerates with no diff (git status)
+        run: |
+          uv run bench report
+          git status --porcelain -- report/
+          test -z "$(git status --porcelain -- report/)"

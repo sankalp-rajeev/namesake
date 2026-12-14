@@ -1,0 +1,33 @@
+# Inputs and outputs of `bench report` (PRD FR-4). Paths are relative to the repo root.
+# CI runs `bench report --check` with this file, so the committed report must have been
+# generated from exactly these inputs (V-10). A missing input renders as "pending".
+
+[inputs]
+# Until S-3 lands, the committed report is built from S-1's paid slice. After S-3, switch to
+# cases = "data/cases/cases_v1.jsonl", results_dir = "results", runs = 5 and the title below.
+cases = "data/cases/s1_cases_30.jsonl"
+results_dir = "results/s1"
+grades_dir = "grades"
+labels = "labels/notes_human_60.csv"
+ledger = "ledger/razer-wsl.jsonl"
+
+[models]
+contestants = ["gemini_flash", "gemini_pro", "deepseek_flash"]  # OD-1
+grader = "gemini_flash"  # D-7 (r5: gemini_flash at temperature 0)
+cross_grader = "deepseek_flash"  # D-7
+
+[design]
+runs = 1  # S-1 slice: 1 run (FR-2 full run: 5). Runs per case; a model with fewer rows is marked incomplete
+prompt_version = "p1"  # only result rows at this prompt version (bench/run/prompt.py)
+rubric_version = "r1"  # only grades at this rubric version (bench/grade/rubric.py)
+labels_per_contestant = 20  # FR-3: kappa is provisional until 20 notes each are labelled
+
+# NFR-1 caps in USD (r5, D-13), shown against ledger totals. Enforcement lives in config/budget.yaml
+# and the ledger; these are display only.
+[caps]
+google = 55.00
+deepseek = 5.00
+
+[output]
+dir = "report"
+title = "Namesake v0 results: S-1 slice (30 template-prose cases, 1 run)"

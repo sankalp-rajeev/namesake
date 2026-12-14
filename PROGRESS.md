@@ -1,6 +1,6 @@
 # PROGRESS
 
-Spec: docs/PRD.md r4 (hash `8a0d40f593b0`, verified with the technical-prd `check_prd.py --hash` on 2026-12-14). Handoff: docs/HANDOFF.md.
+Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f593b0`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
 **S-1: 30-case end-to-end run** (branch `s1-end-to-end`). The paid run is done and the PR is open. **Waiting on the owner:** V-13 (Cloud Billing credits check) and the PRD r5 decisions (cost option, D-9 hardening).
@@ -13,14 +13,14 @@ Spec: docs/PRD.md r4 (hash `8a0d40f593b0`, verified with the technical-prd `chec
 | S-2 | Not started | V-2, V-3, V-4 | — |
 | S-3 | Not started | V-6 | — |
 | S-4 | Not started | V-8 | — |
-| S-5 | Not started | V-9, V-10 | — |
+| S-5 | PR open (`s5-report`), built on S-1's results | V-9 ✅, V-10 ✅ (CI leg confirms on the PR) | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
 | S-6 | Not started | V-12 | — |
 
 ## Ledger totals
 | Bucket | Cap | Spent |
 |---|---|---|
-| Google | $22.00 | $0.5735 (S-1: smoke + 30 × gemini_flash + 30 × gemini_pro) |
-| DeepSeek | $4.00 | $0.0375 (S-1: 30 × deepseek_flash; charged at the cache-miss peak rate, so actual spend is lower) |
+| Google | $55.00 (r5, D-13) | $0.5735 (S-1: smoke + 30 × gemini_flash + 30 × gemini_pro) |
+| DeepSeek | $5.00 (r5, D-13) | $0.0375 (S-1: 30 × deepseek_flash; charged at the cache-miss peak rate, so actual spend is lower) |
 
 Ledger: `ledger/razer-wsl.jsonl`, 90 rows, 0 errors, 0 estimated charges, 0 over-reservation rows.
 
@@ -123,3 +123,16 @@ Built on `s1-end-to-end`, which was rebased onto `origin/main` f5a0926 after S-0
   None of the options fits the Google cap. DeepSeek: $3.11 of $4.00 (78%), fits.
 - **D-9:** harden (see above). **V-11 passes:** per-model accuracy is reported and the D-9 outcome is recorded here.
 - **PR #3 review fix:** the branch had committed 25 files in 8 `tmp*/` directories at the repo root. They came from verification-workflow probe scripts that called `tempfile.mkdtemp(dir=".")` while running from the repo root; the `git add -A` in 6fd1e65 picked them up. No repo test creates them: the suite leaves 0 `tmp*` entries. Fix: removed the directories, added `tmp*/` to `.gitignore`, and added a session guard in `tests/conftest.py` that fails the run if the repo root holds any `tmp*` entry after the suite (checked by planting a stray directory, which made the run exit 1).
+
+### 2026-12-14 — S-5 (analysis and generated report)
+Branch `s5-report`, rebased onto `origin/main` c4e7f09 (S-1 + PRD r5). FR-4, FR-3 κ, D-6, V-9, V-10.
+- **`bench/analysis/`**: `inputs` (tolerant loaders: a missing or malformed input marks only its sections "pending", never a crash), `stats` (case-clustered bootstrap, κ, Wilson reference), `metrics` (every FR-4 metric + FR-3 κ → one results dict), `render` (markdown), `figures` (5 PNGs), `report` (build/write/check), `fmt` (number formats, reused by S-6's write-up check).
+- **`bench report`** reads `config/report.toml` and writes `report/results.md`, `report/results.json` (every number, machine-readable, for S-6) and `report/figures/*.png` (alt text in the markdown). `bench report --check` regenerates in memory and fails on any difference. S-1's minimal report is still available as `bench report --s1-minimal …`, so `report/s1_results.md` stays reproducible.
+- **Statistics (D-6):** one seeded resample-count matrix (10,000 × cases, seed 20261214). Every statistic is a ratio of integer sums, so the bootstrap is bit-identical on any CPU (integer matmul skips BLAS). Accuracy is the mean over cases of per-case accuracy. Paired differences resample cases jointly. κ CIs resample the cases of the labelled notes. A zero-width CI (e.g. 30/30 correct) is marked † and given a labelled Wilson reference, so the report never implies certainty.
+- **κ rule (FR-3, r5):** the primary grader is `gemini_flash` (D-7). κ stays *provisional* (no verdict) until all 20 notes per contestant are labelled. A missing κ is "not validated", not "not reliable". Per-contestant κ < 0.6 is flagged (FM-6) without switching the note-quality source.
+- **r5 handling:** r5 factor levels (a factor may be absent from an entire pre-r5 file, as in S-1's); responses cut off at the output limit (`finish_reason`) count as parse failures and are reported as truncated; `temperature_applied`, `finish_reason` and `thinking` are summarised in the data checks; caps $55/$5.
+- **Version pinning:** only result rows at `prompt_version = "p1"` and grades at `rubric_version = "r1"` are used (both pinned in `config/report.toml`). S-1's runner and S-4's grader append new-version rows after old ones, so an unpinned mix makes the section pending instead of silently using stale rows.
+- **V-9** (`tests/test_analysis_stats.py`): 60 cases with 45 correct gives a cluster-bootstrap CI within 0.03 of statsmodels Wilson; a paired CI contains a true 0.10 difference (plus a noisy-data test showing the paired CI is narrower than an unpaired one); flip rate on a constructed 3-case example = 1/3; κ on constructed tables = hand values (0.5 and a second table).
+- **V-10:** `bench report` twice → identical sha256 for all 6 files. Tests cover reruns, a copied tree at another path, and `--check` catching stale, hand-edited, missing and extra files. CI: `bench report --check` + regenerate + `git status` run inside the required `lint-and-test` job (not a separate job), so branch protection enforces V-10 with no settings change.
+- **Committed report = S-1's paid slice** (30 cases, 1 run): `config/report.toml` points at `data/cases/s1_cases_30.jsonl` and `results/s1/`. When S-3 lands, switch to `data/cases/cases_v1.jsonl`, `results/`, `runs = 5` (the comment in the file says so). Grades and labels are pending until S-4 merges. Cross-checked against `report/s1_results.md`: totals, cost per call, latency and token means all agree.
+- **Verification (workflows, $0):** five independent reviewers (statistics, a blind re-implementation, robustness fuzzing, determinism, spec coverage), each with a refuting verifier, then a fix-verification pass. The blind re-implementation matched every point estimate on three synthetic worlds. Output was byte-identical under different cwd, locale, TZ, hash seed, BLAS thread counts, CPU-feature masks and hostile matplotlibrc files. All confirmed findings were fixed with regression tests (`tests/test_analysis_hardening.py`), including stale-version rows, NaN/Inf/huge costs, U+2028 inside JSON strings, unreadable files, malformed CSV, int64 overflow, markdown injection through `|`, rounding that contradicted the CI verdict, and a κ sentence that could read "0.600 < 0.6".
