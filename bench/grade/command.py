@@ -2,21 +2,22 @@
 
 import argparse
 import asyncio
-import os
 import sys
 from pathlib import Path
 
-from bench.grade._fake import FakeClient
+from bench.config import ROOT, is_fake, load_budget, load_dotenv, load_models
 from bench.grade.runner import GRADER_CONFIG, grade_all
+from bench.ledger import BudgetExceeded, Ledger, LedgerBusy, UnpricedModel
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
-    root = Path(".fake") if os.environ.get("BENCH_FAKE") == "1" else Path(".")
+    root = ROOT / ".fake" if is_fake() else ROOT
     parser.add_argument(
         "--labels-only", action="store_true", help="prepare the blind review without any calls"
     )
+    parser.add_argument("--paid", action="store_true", help="required for real provider calls")
     parser.add_argument("--grader-config", type=Path, default=GRADER_CONFIG)
-    parser.add_argument("--cases", type=Path, default=Path("data/cases/cases_v1.jsonl"))
+    parser.add_argument("--cases", type=Path, default=ROOT / "data/cases/cases_v1.jsonl")
     parser.add_argument("--results-dir", type=Path, default=root / "results")
     parser.add_argument("--grades-dir", type=Path, default=root / "grades")
     parser.add_argument("--labels-dir", type=Path, default=root / "labels")
@@ -24,11 +25,22 @@ def configure(parser: argparse.ArgumentParser) -> None:
 
 
 def cmd_grade(args: argparse.Namespace) -> int:
-    if not args.labels_only and os.environ.get("BENCH_FAKE") != "1":
-        print("bench grade requires BENCH_FAKE=1 until the S-1 client lands.", file=sys.stderr)
+    from bench.client import Client
+
+    fake = is_fake()
+    if not (fake or args.labels_only or args.paid):
+        print(
+            "Real grading requires --paid. Use BENCH_FAKE=1 for offline grading.", file=sys.stderr
+        )
         return 2
-    client = None if args.labels_only else FakeClient(args.grades_dir / "fake-ledger.log")
-    try:
+    if fake and any(
+        not path.resolve().is_relative_to(ROOT / ".fake")
+        for path in (args.grades_dir, args.labels_dir)
+    ):
+        print("Fake grades and labels must stay under .fake/", file=sys.stderr)
+        return 2
+
+    def run(client: Client | None) -> None:
         asyncio.run(
             grade_all(
                 client,
@@ -39,7 +51,24 @@ def cmd_grade(args: argparse.Namespace) -> int:
                 grader_config=args.grader_config,
             )
         )
-    except (OSError, ValueError, KeyError) as exc:
+
+    try:
+        if args.labels_only:
+            run(None)
+            return 0
+        budget = load_budget()
+        models = load_models()
+        if not fake:
+            if any(spec.max_output_tokens != 16384 for spec in models.values()):
+                raise ValueError("paid grading requires r5 max_output_tokens (16384)")
+            load_dotenv()
+        ledger_path = ROOT / ".fake/ledger.jsonl" if fake else budget.ledger_path
+        with Ledger(ledger_path, budget.caps) as ledger:
+            run(Client(models, ledger, fake=fake))
+    except BudgetExceeded as exc:
+        print(f"bench grade: {exc}", file=sys.stderr)
+        return 3
+    except (OSError, ValueError, KeyError, LedgerBusy, UnpricedModel) as exc:
         print(f"bench grade: {exc}", file=sys.stderr)
         return 2
     return 0

@@ -67,13 +67,18 @@ def load_inputs(cases_path: Path, results_dir: Path) -> tuple[dict, dict[NoteKey
     return cases, notes
 
 
-def completed(path: Path, grader: str) -> set[NoteKey]:
+def completed(path: Path, grader: str, *, fake: bool) -> set[NoteKey]:
     done = set()
     if path.exists():
         for row in rows(path):
             if row["grader_key"] != grader:
                 raise ValueError(f"unexpected grader in {path}")
             if row["rubric_version"] == RUBRIC_VERSION:
+                if row.get("temperature_applied") != EFFECTIVE_TEMPERATURE[grader]:
+                    raise ValueError(f"incompatible grade settings in {path}")
+                version = row["grader_version"]
+                if version and version.startswith("fake:") != fake:
+                    raise ValueError(f"cannot mix real and fake grades in {path}")
                 key = (row["case_id"], row["model_key"], row["run_idx"])
                 if key in done:
                     raise ValueError(f"duplicate grade {key} in {path}")
@@ -88,13 +93,6 @@ async def grade_one(client, grader: str, key: NoteKey, case: dict, note: dict | 
         version, cost = None, 0.0
     else:
         system, user = build_grade_prompt(case, note)
-        # The ledger includes the grader key. Use its ref to identify the exact
-        # submission and record sampling behavior without extending §5.5 grade rows.
-        ref = (
-            f"{key[0]}/{key[1]}/r{key[2]}/{RUBRIC_VERSION}"
-            f"/requested_temperature={REQUESTED_TEMPERATURE}"
-            f"/temperature={EFFECTIVE_TEMPERATURE[grader]}"
-        )
         response = await client.complete(
             grader,
             system,
@@ -102,7 +100,7 @@ async def grade_one(client, grader: str, key: NoteKey, case: dict, note: dict | 
             RESPONSE_SCHEMA,
             temperature=REQUESTED_TEMPERATURE,
             purpose="grader",
-            ref=ref,
+            ref=f"{key[0]}/{key[1]}/r{key[2]}/{RUBRIC_VERSION}",
         )
         criteria, overall, error = score(response.parsed, response.error or response.parse_error)
         version, cost = response.model_version, response.cost_usd
@@ -112,6 +110,7 @@ async def grade_one(client, grader: str, key: NoteKey, case: dict, note: dict | 
         "run_idx": key[2],
         "grader_key": grader,
         "grader_version": version,
+        "temperature_applied": EFFECTIVE_TEMPERATURE[grader],
         "rubric_version": RUBRIC_VERSION,
         "criteria": criteria,
         "overall": overall,
@@ -150,7 +149,7 @@ async def grade_all(
         cost = 0.0
         with path.open("a", encoding="utf-8") as f:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            done = completed(path, grader)
+            done = completed(path, grader, fake=client.fake)
             if not done.issubset(keys):
                 raise ValueError(f"unexpected grade keys in {path}, check the input files")
             for key in keys:

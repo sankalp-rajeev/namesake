@@ -3,17 +3,17 @@
 Spec: docs/PRD.md r5 (hash `eaa13b0c3f77`, approved 2026-12-14; r4 was `8a0d40f593b0`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-1: 30-case end-to-end run** (branch `s1-end-to-end`). The paid run is done and the PR is open. **Waiting on the owner:** V-13 (Cloud Billing credits check) and the PRD r5 decisions (cost option, D-9 hardening).
+**S-4 grader** on `s4-grader`, offline evidence in [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2).
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
-| S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) open; V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
-| S-2 | Not started | V-2, V-3, V-4 | — |
-| S-3 | Not started | V-6 | — |
-| S-4 | Not started | V-8 | — |
-| S-5 | PR open (`s5-report`), built on S-1's results | V-9 ✅, V-10 ✅ (CI leg confirms on the PR) | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
+| S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged, V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
+| S-2 | Pending dataset and hand-check | V-2, V-3, V-4, V-14 | — |
+| S-3 | Offline proof passed, paid run pending | V-6 (fake) | [PR #6](https://github.com/sankalp-rajeev/namesake/pull/6) |
+| S-4 | Build tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
+| S-5 | [PR #5](https://github.com/sankalp-rajeev/namesake/pull/5) merged as `64a58d8` | V-9 ✅, V-10 ✅ | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
 | S-6 | Not started | V-12 | — |
 
 ## Ledger totals
@@ -26,21 +26,17 @@ Ledger: `ledger/razer-wsl.jsonl`, 90 rows, 0 errors, 0 estimated charges, 0 over
 
 ## D-9 outcome
 **Harden** (S-1, 2026-12-14). All three models scored 30/30 (100%; Wilson 95% CI 88.6–100%). The best model is above 95%, so the D-9 rule says to add harder factors before S-2. The 30-case template set does not discriminate between the models.
-- The PRD's examples of harder factors, "age arithmetic" and more distractors, partly need new factor levels, which change the §5.5 `factors` contract. That requires a PRD revision, so the hardening design goes into **PRD r5** with the cost decision.
-- Hardening possible *within* the current contract: ages at the ±1/±2 boundary, more DOB-only and nationality-only articles, publication dates near the 6-year cutoff, and longer LLM prose (S-2), which is harder than the templates.
+- PRD r5 approves hardening under D-12 with a 60-case V-14 calibration before the full build.
 
 ## Deviations from the PRD (cosmetic or environmental)
 - **Repo name:** the GitHub repo is `sankalp-rajeev/namesake`, not `namesake-bench` (PRD §10, D-10). The owner created it that way. Cosmetic only.
 - **Repo visibility:** §10 says private until S-6. The repo was created public, and on 2026-12-14 the owner chose to keep it public. As a result, the PRD, code and S-1 data are visible before S-6. Upside: secret scanning and push protection are on (A-4 holds), and branch protection is available.
 - **Dependabot ecosystem:** §10 says "Dependabot for pip". `.github/dependabot.yml` uses the `uv` ecosystem, which reads `uv.lock`, plus `github-actions`.
-- **PRD erratum (no code impact):** §5.4 says `ledger/rog.jsonl`, but §5.2 and the r4 change log (D-11) say `ledger/razer-wsl.jsonl`. The code uses `ledger/razer-wsl.jsonl`, the later r4 intent.
 - **Local PYTHONPATH:** the Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
 - **V-13:** in Cloud Billing → Credits for My Billing Account 1, check that the S-1 Gemini usage (project `namesake-bench-3011`, about $0.57 at list price, 2026-12-14 20:5x UTC) is drawn from the credits. Allow up to 24 h for billing lag. If it isn't, revisit D-4 before S-3. While there, compare the billed Gemini 4 Argon output tokens with the ledger: about 207/call, only about 20 of them reported as thinking.
-- **PRD r5 decisions** (S-2 and S-3 are blocked until these are made):
-  1. Cost: the full run does not fit the $22 Google cap under (a), (b) or (c). See the projection table in report/s1_results.md.
-  2. D-9 hardening design.
+- Paid S-3 requires S-2 merged with V-4 (60/60), V-13 and explicit owner approval.
 
 ## Log
 ### 2026-12-14 — S-0
@@ -136,3 +132,8 @@ Branch `s5-report`, rebased onto `origin/main` c4e7f09 (S-1 + PRD r5). FR-4, FR-
 - **V-10:** `bench report` twice → identical sha256 for all 6 files. Tests cover reruns, a copied tree at another path, and `--check` catching stale, hand-edited, missing and extra files. CI: `bench report --check` + regenerate + `git status` run inside the required `lint-and-test` job (not a separate job), so branch protection enforces V-10 with no settings change.
 - **Committed report = S-1's paid slice** (30 cases, 1 run): `config/report.toml` points at `data/cases/s1_cases_30.jsonl` and `results/s1/`. When S-3 lands, switch to `data/cases/cases_v1.jsonl`, `results/`, `runs = 5` (the comment in the file says so). Grades and labels are pending until S-4 merges. Cross-checked against `report/s1_results.md`: totals, cost per call, latency and token means all agree.
 - **Verification (workflows, $0):** five independent reviewers (statistics, a blind re-implementation, robustness fuzzing, determinism, spec coverage), each with a refuting verifier, then a fix-verification pass. The blind re-implementation matched every point estimate on three synthetic worlds. Output was byte-identical under different cwd, locale, TZ, hash seed, BLAS thread counts, CPU-feature masks and hostile matplotlibrc files. All confirmed findings were fixed with regression tests (`tests/test_analysis_hardening.py`), including stale-version rows, NaN/Inf/huge costs, U+2028 inside JSON strings, unreadable files, malformed CSV, int64 overflow, markdown injection through `|`, rounding that contradicted the CI verdict, and a κ sentence that could read "0.600 < 0.6".
+
+### 2026-12-14 — S-4 grader build (FR-3, D-7, V-5, V-8)
+- Rebased onto r5. The single prompt module uses the shared SOP and nested allow-lists. Both graders call the S-1 client with temperature zero. Each grade records `temperature_applied` as `ignored` under the configured provider defaults.
+- `BENCH_FAKE=1` on the 90 real S-1 notes wrote 90 unique Gemini Flash grades and 60 DeepSeek Flash grades. The 60 matched the blind CSV exactly (20 per contestant). No errors. Resume skipped all 150. Cost $0.
+- V-8 still needs S-3 run 0, approved real grading, owner labels, and S-5 agreement estimates. The batch spike is retained as the record of the rejected option (D-13).

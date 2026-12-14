@@ -12,35 +12,27 @@ uv run bench --help              # stages: gen | run | grade | report | publish
 
 Code: MIT. Data: CC BY 4.0.
 
+
 ## Grading notes
 
-Run from the repository root. The S-4 build uses an offline client until S-1 merges.
-To grade fake contestant results, run the following command with one JSONL file per
-contestant in `.fake/results/`.
+To grade S-1's real contestant notes offline, run
 
 ```bash
-env -u PYTHONPATH BENCH_FAKE=1 uv run bench grade --cases data/cases/cases_v1.jsonl
+env -u PYTHONPATH BENCH_FAKE=1 uv run bench grade --cases data/cases/s1_cases_30.jsonl \
+  --results-dir results/s1 --grades-dir .fake/r5-s1/grades --labels-dir .fake/r5-s1/labels
 ```
 
-Fake output stays under `.fake/grades/` and `.fake/labels/`. Use `--results-dir`,
-`--grades-dir` and `--labels-dir` for a separate fixture. Rerun with the same files
-to resume. Use fresh directories for a different set of submissions.
+Fake outputs stay under `.fake/`. Rerun with the same files to resume. Use fresh
+directories for a different set of submissions. Real grading requires owner approval
+and `--paid`. The shared client records the cost of each call.
 
-Once all three run-0 result files are complete, `bench grade --labels-only` can
-prepare the review without calling a model. Outside fake mode it reads `results/`
-and writes `labels/`. Read `notes_view.md` in order and enter PASS or FAIL in
-`notes_human_60.csv` before looking at either grader's output. A PASS requires
-all four criteria. Keep the original row order and keys when saving the CSV.
+[The grader config](config/grader.toml) selects Gemini Flash for run 0. DeepSeek Flash
+cross-grades the 60 notes in the review sheet. Both request temperature zero and record
+`temperature_applied` as `"ignored"` per the [Gemini Flash guide](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-3-8-flash)
+and [DeepSeek's default thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/).
 
-The primary grader comes from `grader_key` in [config/grader.toml](config/grader.toml).
-The r4 default is `gemini_pro`. To test `gemini_flash`, use a separate TOML file
-with `grader_key = "gemini_flash"` and pass its path to `--grader-config`.
-`deepseek_flash` always cross-grades just the human sample.
-
-Both graders request temperature zero. The ledger's `ref` identifies the contestant
-submission and rubric and records `requested_temperature=0/temperature=ignored`.
-This reflects documented behavior for [Flash](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-3-8-flash),
-[Argon](https://docs.cloud.google.com/gemini/platform/models/gemini/4-argon)
-and [DeepSeek in default thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/).
-Zero does not guarantee deterministic grades. The temporary offline client writes these
-references to `fake-ledger.log` in the grades directory. Missing submissions make no call.
+After run 0 is complete, `bench grade --labels-only` prepares the review without
+calling a model. Outside fake mode it reads `results/` and writes `labels/`. Read
+`notes_view.md` in order and enter PASS or FAIL in `notes_human_60.csv` before looking
+at either grader's output. A PASS requires all four criteria. Keep the original row
+order and keys when saving the CSV.

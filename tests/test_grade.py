@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from bench import cli
+from bench.grade import command
 from bench.grade.review import CONTESTANTS, HEADER, sample
 from bench.grade.rubric import CRITERIA, RESPONSE_SCHEMA, score
 from bench.grade.runner import (
@@ -63,11 +64,28 @@ def make_case(i):
     return {
         "case_id": f"FCB-{i:04d}",
         "review_date": "2026-12-01",
-        "customer": {"full_name": "Tomasz Wrenley", "dob": "1974-03-11"},
-        "alert": {"matched_name": "Tomasz Wrenley"},
+        "customer": {
+            "customer_id": "C1",
+            "full_name": "Tomasz Wrenley",
+            "dob": "1974-03-11",
+            "nationality": "Polish",
+            "residence_city": "Gdansk",
+            "residence_country": "Poland",
+            "occupation": "developer",
+            "extra": "SECRET_CUSTOMER",
+        },
+        "alert": {
+            "alert_id": "A1",
+            "alert_type": "ADVERSE_MEDIA",
+            "match_score": 90,
+            "matched_name": "Tomasz Wrenley",
+            "extra": "SECRET_ALERT",
+        },
         "evidence": [
             {
                 "evidence_id": "E1",
+                "kind": "news_article",
+                "extra": "SECRET_EVIDENCE",
                 "published_date": "2024-05-02",
                 "source": "Fictional Daily",
                 "headline": "Investigation",
@@ -101,6 +119,7 @@ def make_result(case, model, run_idx=0):
 
 
 def inputs(tmp_path, count=30):
+    tmp_path.mkdir(exist_ok=True)
     cases = [make_case(i) for i in range(1, count + 1)]
     path = tmp_path / "cases.jsonl"
     path.write_text("".join(json.dumps(case) + "\n" for case in cases))
@@ -113,6 +132,8 @@ def inputs(tmp_path, count=30):
 
 
 class Spy:
+    fake = False
+
     def __init__(self, interrupt_after=None):
         self.calls = Counter()
         self.interrupt_after = interrupt_after
@@ -121,7 +142,7 @@ class Spy:
         self, model_key, system, user, response_schema, temperature=None, *, purpose, ref
     ):
         assert purpose == "grader" and temperature == 0
-        assert ref.endswith("/r0/r1/requested_temperature=0/temperature=ignored")
+        assert ref.endswith("/r0/r1")
         assert response_schema == RESPONSE_SCHEMA
         assert sop_text() in system and "r1" in system
         assert all(name in system for name in CRITERIA)
@@ -197,6 +218,7 @@ def test_full_grading_and_blind_sample(tmp_path):
                 "run_idx": 0,
                 "grader_key": grader,
                 "grader_version": f"{grader}-test",
+                "temperature_applied": "ignored",
                 "rubric_version": "r1",
                 "criteria": YES,
                 "overall": "PASS",
@@ -253,7 +275,8 @@ def test_errors_are_recorded(reason):
 
 
 def test_cli_fake_only(tmp_path, monkeypatch):
-    cases, results, grades, labels = inputs(tmp_path)
+    cases, results, grades, labels = inputs(tmp_path / ".fake")
+    monkeypatch.setattr(command, "ROOT", tmp_path)
     args = [
         "grade",
         "--cases",
@@ -277,7 +300,7 @@ def test_cli_fake_only(tmp_path, monkeypatch):
 def test_labels_only_needs_no_client_and_checks_for_changed_notes(tmp_path, monkeypatch):
     cases, results, grades, labels = inputs(tmp_path)
     monkeypatch.delenv("BENCH_FAKE", raising=False)
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(command, "ROOT", tmp_path)
     args = ["grade", "--cases", str(cases), "--results-dir", str(results), "--labels-only"]
     assert cli.main(args) == 0
     assert not grades.exists()
@@ -327,7 +350,8 @@ def test_incomplete_run_0_defers_sampling_and_duplicate_inputs_fail(tmp_path):
 
 @pytest.mark.parametrize("primary", ["gemini_pro", "gemini_flash"])
 def test_grader_config_and_per_grade_temperature(tmp_path, monkeypatch, primary):
-    cases, results, grades, labels = inputs(tmp_path)
+    cases, results, grades, labels = inputs(tmp_path / ".fake")
+    monkeypatch.setattr(command, "ROOT", tmp_path)
     config = tmp_path / "grader.toml"
     config.write_text(f'grader_key = "{primary}"\n')
     monkeypatch.setenv("BENCH_FAKE", "1")
@@ -346,12 +370,16 @@ def test_grader_config_and_per_grade_temperature(tmp_path, monkeypatch, primary)
     ]
     assert cli.main(args) == 0
     assert cli.main(args) == 0
-    calls = list(rows(grades / "fake-ledger.log"))
+    calls = list(rows(tmp_path / ".fake/ledger.jsonl"))
+    assert all(c["purpose"] == "grader" and c["cost_usd"] == 0 for c in calls)
     assert Counter(call["model_key"] for call in calls) == {primary: 90, "deepseek_flash": 60}
     for grader in (primary, "deepseek_flash"):
+        assert all(
+            r["temperature_applied"] == "ignored" and r["error"] is None
+            for r in rows(grades / f"{grader}.jsonl")
+        )
         assert {call["ref"] for call in calls if call["model_key"] == grader} == {
             f"{r['case_id']}/{r['model_key']}/r{r['run_idx']}/{r['rubric_version']}"
-            "/requested_temperature=0/temperature=ignored"
             for r in rows(grades / f"{grader}.jsonl")
         }
     with (labels / "notes_human_60.csv").open() as f:
@@ -368,3 +396,11 @@ def test_bad_grader_config_fails_before_calls(tmp_path, primary):
     with pytest.raises(ValueError, match="grader_key"):
         asyncio.run(grade_all(spy, *inputs(tmp_path), grader_config=config))
     assert not spy.calls
+
+
+def test_r5_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):
+    assert PRIMARY == "gemini_flash"
+    monkeypatch.setenv("BENCH_FAKE", "1")
+    monkeypatch.setattr(command, "ROOT", tmp_path)
+    assert cli.main(["grade", "--grades-dir", str(tmp_path / "grades")]) == 2
+    assert not (tmp_path / "grades").exists()
