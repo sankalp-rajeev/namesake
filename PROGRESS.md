@@ -9,7 +9,7 @@ Spec: docs/PRD.md r4 (hash `8a0d40f593b0`, verified with the technical-prd `chec
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
-| S-1 | Paid run done; V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
+| S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) open; V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
 | S-2 | Not started | V-2, V-3, V-4 | — |
 | S-3 | Not started | V-6 | — |
 | S-4 | Not started | V-8 | — |
