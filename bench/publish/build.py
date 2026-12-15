@@ -156,7 +156,14 @@ def _build(cfg: dict) -> Build:
     if hc_problem:
         problems.append(hc_problem)
     card = render_card(
-        results, sample, len(cases), dict(ds), cfg["links"], None if hc_problem else hc, hc_size
+        results,
+        sample,
+        len(cases),
+        dict(ds),
+        cfg["links"],
+        None if hc_problem else hc,
+        hc_size,
+        model_notes=cfg.get("model_notes", {}),
     )
     try:
         sop = _resolve(inp["sop"]).read_bytes()

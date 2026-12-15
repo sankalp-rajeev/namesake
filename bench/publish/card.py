@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from bench.analysis.fmt import ZERO_WIDTH, count, num_ci, pct, pct_ci, usd
+from bench.analysis.fmt import ZERO_WIDTH, count, num_ci, pct, pct_ci, pp_ci
 from bench.analysis.inputs import FACTOR_LEVELS
 from bench.analysis.metrics import near_threshold
 from bench.analysis.render import suspension_disclosure
@@ -102,6 +102,7 @@ def render_card(
     links: dict,
     handcheck: tuple[int, int] | None = None,
     handcheck_size: int = 60,
+    model_notes: dict | None = None,
 ) -> str:
     out: list[str] = [_yaml(cfg), ""]
     w = out.append
@@ -121,7 +122,13 @@ def render_card(
         f"This repository holds a stratified sample of {count(n)} of the {count(full_cases)} "
         f"cases ({count(esc)} ESCALATE, {count(n - esc)} CLEAR), the procedure (`sop_v1.md`) "
         f"and this card. All cases, model outputs and the full report are in the GitHub "
-        f"repository: {links['repo']}.\n"
+        f"repository: {links['repo']}."
+        + (
+            f" A plain-English write-up of the results: {links['writeup']}."
+            if links.get("writeup")
+            else ""
+        )
+        + "\n"
     )
 
     w("## Task\n")
@@ -163,9 +170,14 @@ def render_card(
     w(
         "Code samples a level for each difficulty factor, builds a fact list (who, what "
         "offence, when, which identifiers are stated), and computes the label from that "
-        "fact list. Article prose is then written from the fact list and checked by a "
-        "validator that every required fact is present and no extra identifier was added; "
-        "an article that fails the validator falls back to template text.\n"
+        "fact list. Each article's fact sentences (the headline, the identity phrase, the "
+        "event and any resolution) are written verbatim from templates. A language model "
+        "(deepseek-flash) adds only one to three neutral background sentences around them, "
+        "using a fixed vocabulary with no names, places, numbers, dates, or event or outcome "
+        "words. A validator checks that each article keeps every required fact and adds no "
+        "identifier; a case whose added sentences still fail after retries keeps the template "
+        "text alone. The model does not rewrite the facts because, in an earlier stress test, "
+        "free paraphrase let label-changing rewrites past the validator.\n"
     )
     w(
         f"In this sample: generator {', '.join(versions)}, seed "
@@ -202,6 +214,7 @@ def render_card(
     disclosure = suspension_disclosure(results)
     if disclosure:
         w(disclosure + "\n")
+    w(_models_section(results, model_notes or {}))
     w(_results_section(results))
 
     w("## Limits\n")
@@ -214,8 +227,12 @@ def render_card(
         "- **Default settings.** Models ran at provider-default sampling and thinking "
         "settings, so results reflect default effort, not maximum capability. The one "
         "exception is deliberate: deepseek_flash_nothink is the same DeepSeek model with "
-        "thinking turned off, as a cost comparison.\n"
+        "thinking turned off, as a cost comparison."
     )
+    family = _grader_family_limit(results)
+    if family:
+        w(family)
+    w("")
 
     w("## Intended use\n")
     w(
@@ -261,7 +278,7 @@ def _results_section(r: dict) -> str:
         x = r["models"][m]
         lines.append(
             f"| {m} | {pct_ci(x['accuracy'])} | {pct_ci(x['escalation_recall'])} | "
-            f"{pct_ci(x['clear_rate'])} | {usd(x['cost_per_1k_alerts_usd']['est'])} |"
+            f"{pct_ci(x['clear_rate'])} | {_cents(x['cost_per_1k_alerts_usd']['est'])} |"
         )
     if ZERO_WIDTH in "\n".join(lines):
         refs = []
@@ -284,6 +301,12 @@ def _results_section(r: dict) -> str:
                 else ""
             )
         )
+    pair = _thinking_pair(r)
+    if pair:
+        lines.append(
+            f"\n**Thinking comparison** ({pair['a']} − {pair['b']}, the same model with "
+            f"thinking on vs off): {_pp_ci_text(pair['difference'])}."
+        )
     ga = r.get("grader_agreement", {})
     verdict = ga.get("grader_verdict") if ga.get("status") == "ok" else None
     nq_ok = r.get("note_quality", {}).get("status") == "ok"
@@ -293,7 +316,8 @@ def _results_section(r: dict) -> str:
         ci = num_ci(g["kappa"]).partition(" ")[2]
         lines.append(
             f"\nCase notes were graded by {d['grader']}; its agreement with the human labels "
-            f"is Cohen's κ {k} {ci} "
+            f"on {count(g['pairs'])} notes is Cohen's κ {k} {ci}, raw agreement "
+            f"{pct(g['raw_agreement'])} "
             + (
                 f"(at or above the project's {d['kappa_threshold']} threshold, so note quality "
                 "uses its grades)."
@@ -309,4 +333,89 @@ def _results_section(r: dict) -> str:
         )
     else:
         lines.append("\nNote-quality grading and its validation are pending.")
+    nq = r.get("note_quality", {})
+    if nq.get("status") == "ok" and nq.get("source") == "grader":
+        rates = [(m, x["pass_rate"]) for m, x in nq["models"].items() if x.get("pass_rate")]
+        graded = sum(x.get("n") or 0 for _, x in rates)
+        lines.append(
+            f"\nCase-note PASS rates on the {count(graded)}-note graded sample "
+            f"({nq['grader']}'s grades, all four rubric criteria): "
+            + "; ".join(f"{m} {pct_ci(x)}" for m, x in rates)
+            + "."
+        )
     return "\n".join(lines) + "\n"
+
+
+def _cents(x: float | None) -> str:
+    """Card costs are shown to cents (the report keeps 4 decimals below $1)."""
+    return "n/a" if x is None else f"${x:,.2f}"
+
+
+def _pp_ci_text(d: dict) -> str:
+    """'+5.4 pp, 95% CI +2.8 to +8.2' from the report's paired difference."""
+    text = pp_ci(d)
+    est, _, ci = text.partition(" pp ")
+    return f"{est} pp, 95% CI {ci.strip('()')}" if ci else text
+
+
+def _thinking_pair(r: dict) -> dict | None:
+    want = tuple(r.get("design", {}).get("thinking_comparison") or ())
+    pw = r.get("pairwise", {})
+    if len(want) != 2 or pw.get("status") != "ok":
+        return None
+    return next((p for p in pw["pairs"] if (p["a"], p["b"]) == want), None)
+
+
+def _served(r: dict, m: str) -> tuple[list[str], list[str]]:
+    dc = r["models"].get(m, {}).get("data_checks", {})
+    return sorted(dc.get("model_versions") or {}), sorted(dc.get("thinking_settings") or {})
+
+
+def _models_section(r: dict, notes: dict) -> str:
+    """The setups compared, from the served model IDs and thinking settings in the report."""
+    d = r["design"]
+    models = [m for m in d["contestants"] if r["models"].get(m, {}).get("status") == "ok"]
+    if not models:
+        return ""
+    lines = ["**Models**\n"]
+    defaults = []
+    for m in models:
+        versions, thinking = _served(r, m)
+        ids = ", ".join(f"`{v}`" for v in versions) or "n/a"
+        note = "; ".join(notes[v] for v in versions if v in notes)
+        if thinking and thinking != ["default"]:
+            twin = next(
+                (o for o in models if o != m and _served(r, o) == (versions, ["default"])),
+                None,
+            )
+            setting = ", ".join(thinking)
+            what = f"the same model as {twin} ({ids})" if twin else ids
+            lines.append(f"- `{m}`: {what}, with thinking {setting}")
+        else:
+            defaults.append(m)
+            lines.append(f"- `{m}`: {ids}" + (f" ({note})" if note else ""))
+    others = [m for m in models if m not in defaults]
+    lines.append(
+        "\nAll ran at provider-default sampling and thinking settings"
+        + (f", except {', '.join(others)}" if others else "")
+        + ".\n"
+    )
+    return "\n".join(lines)
+
+
+def _grader_family_limit(r: dict) -> str | None:
+    """Limits bullet when the grader of record shares a served model with contestants."""
+    d = r.get("design", {})
+    grader = d.get("grader")
+    if not grader or grader not in r.get("models", {}):
+        return None
+    gv = set(_served(r, grader)[0])
+    same = [m for m in d.get("contestants", []) if gv & set(_served(r, m)[0])]
+    if not same:
+        return None
+    words = {1: "one", 2: "two", 3: "three", 4: "four"}
+    return (
+        f"- **Grader family.** The grader of record, {grader}, is the same model family as "
+        f"{words.get(len(same), count(len(same)))} of the setups it grades; per-contestant "
+        "agreement with the human labels measures that risk."
+    )
