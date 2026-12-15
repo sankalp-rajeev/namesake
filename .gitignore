@@ -1,4 +1,4 @@
-# Secrets and credentials: never commit (PRD §7 Secrets)
+# Secrets and credentials: never commit
 .env
 .env.*
 !.env.example
@@ -44,6 +44,13 @@ ledger/*.pending.tmp
 # Stray temp dirs (e.g. tempfile.mkdtemp(dir=".")) must never be committed
 tmp*/
 
-# S-6 build output (bench publish); rebuilt from committed files, never committed
+# Build output of bench publish; rebuilt from committed files, never committed
 /publish/
 data/cache/
+
+# Local working notes for coding sessions (kept on disk, not published)
+AGENTS.md
+CLAUDE.md
+PROGRESS.md
+docs/PRD.md
+docs/HANDOFF.md

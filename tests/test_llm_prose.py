@@ -1,4 +1,4 @@
-"""LLM prose path (FR-9): neutral context around verbatim fact sentences; fake mode only."""
+"""LLM prose path: neutral context around verbatim fact sentences; fake mode only."""
 
 import asyncio
 import json
@@ -104,7 +104,7 @@ def test_context_validator_accepts_neutral_background():
 
 
 def test_prose_prompts_carry_no_labels_factors_or_generator_values():
-    """V-5 extended to the prose model: it sees one article's fact sentences, never truth."""
+    """Leakage check for the prose model: it sees one article's fact sentences, never truth."""
     labels = [
         "MATCH",
         "NO_MATCH",

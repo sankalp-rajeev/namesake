@@ -3,7 +3,8 @@
 The build reads only committed files:
 - report/results.json, and through it the exact case file the report was built from
   (verified by sha256, so the card's numbers and the sample come from the same data)
-- data/sop_v1.md, and labels/cases_handcheck_60.csv for the V-4 statement and gate
+- data/sop_v1.md, and labels/cases_handcheck_60.csv for the label hand-check statement
+  and gate
 and produces README.md (the data card), sop_v1.md and data/sample.jsonl.
 
 ``Build.problems`` lists why the build may not be pushed yet; pushing and making the
@@ -56,9 +57,9 @@ def _resolve(p: str) -> Path:
 def handcheck_problem(path: Path, cases: dict[str, dict], size: int) -> tuple[tuple | None, str]:
     """((agreed, total) or None, problem or '') for labels/cases_handcheck_60.csv.
 
-    V-4 is tied to the published case file: the sheet must list ``size`` distinct case_ids
-    that are all in it, each with the case's current truth decision (a sheet from before a
-    labeler fix and rebuild is stale), and a yes/no in ``agree``.
+    The hand-check is tied to the published case file: the sheet must list ``size`` distinct
+    case_ids that are all in it, each with the case's current truth decision (a sheet from
+    before a labeler fix and rebuild is stale), and a yes/no in ``agree``.
     """
     if not path.is_file():
         return None, "V-4: the owner's case hand-check is not filled in"

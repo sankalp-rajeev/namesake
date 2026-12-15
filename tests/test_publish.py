@@ -1,4 +1,4 @@
-"""S-6: stratified sample, data card, dry-run safety, push gating, write-up number check."""
+"""Publishing: stratified sample, data card, dry-run safety, push gating, write-up number check."""
 
 import json
 import random
@@ -219,7 +219,7 @@ def test_cases_changed_after_the_report_are_refused(world):
         pub.build(cfg)
 
 
-# ------------------------------------------------------------------ V-4 tied to the case file
+# ----------------------------------------------------------------- hand-check tied to the case file
 
 
 def test_handcheck_must_list_real_distinct_current_cases(world):
@@ -312,7 +312,7 @@ def test_card_not_validated_grader_is_not_called_pending(world):
     report.write(report.build(config(root, runs=2)), root / "report")
     b = pub.build(cfg)
     card = b.files["README.md"].decode()
-    assert "could not be validated against the owner's labels" in card
+    assert "could not be validated against the human labels" in card
     assert "pending" not in card.split("## Results")[1].split("## Limits")[0]
 
 

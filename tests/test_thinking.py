@@ -1,6 +1,7 @@
-"""Optional per-model `thinking` setting (probe-cheap). Without it, behaviour is unchanged:
-nothing is sent, rows record "default", committed rows resume, and every request body is
-byte-identical to the golden payloads recorded from the code before the setting existed."""
+"""Optional per-model `thinking` setting (added for the cheaper-setup probe). Without it,
+behaviour is unchanged: nothing is sent, rows record "default", committed rows resume, and
+every request body is byte-identical to the golden payloads recorded from the code before
+the setting existed."""
 
 import asyncio
 import hashlib
@@ -33,13 +34,14 @@ def test_default_payloads_are_byte_identical_to_pre_probe_goldens(key, temperatu
 
 
 def test_committed_contestant_rows_still_resume_with_no_new_calls(tmp_path):
-    """results/s2_calibration2 (prompt p3, thinking "default") resumes: 180 skipped, 0 calls."""
-    src = ROOT / "results/s2_calibration2"
+    """archive/results/s2_calibration2 (prompt p3, thinking "default") resumes: 180 skipped,
+    0 calls."""
+    src = ROOT / "archive/results/s2_calibration2"
     out = tmp_path / "res"
     shutil.copytree(src, out)
     cases = [
         json.loads(x)
-        for x in (ROOT / "data/cases/s2_calibration2_60.jsonl").read_text().splitlines()
+        for x in (ROOT / "archive/data/cases/s2_calibration2_60.jsonl").read_text().splitlines()
     ]
 
     class NoCalls:
@@ -120,7 +122,7 @@ def test_unsupported_thinking_values_are_refused(tmp_path, provider, value):
 
 
 def test_probe_config_loads_with_its_thinking_settings():
-    probe = load_models(ROOT / "config/models_probe.yaml")
+    probe = load_models(ROOT / "archive/config/models_probe.yaml")
     assert set(probe) == {"deepseek_flash_nothink", "gemini_flash_lite"}
     assert probe["deepseek_flash_nothink"].thinking == "disabled"
     assert probe["deepseek_flash_nothink"].model_id == "deepseek-flash"
@@ -159,14 +161,14 @@ def test_rows_record_the_setting_and_resume_refuses_a_different_one(tmp_path):
 
 
 def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp_path):
-    """S-3 keeps refusing a model with no measurements; a probe run can opt into budgeting
-    each call at its worst case. Fake transport, $0."""
+    """The full run keeps refusing a model with no measurements; a probe run can opt into
+    budgeting each call at its worst case. Fake transport, $0."""
     from dataclasses import replace
 
     from bench.client.providers import FakeProvider
     from bench.gen.build import generate
 
-    loaded = load_models(ROOT / "config/models_probe.yaml")
+    loaded = load_models(ROOT / "archive/config/models_probe.yaml")
     # Keys with no measurement file anywhere (the probe keys themselves are measured now).
     probe = {
         "unmeasured_nothink": replace(loaded["deepseek_flash_nothink"], key="unmeasured_nothink"),
@@ -204,8 +206,9 @@ def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp
 
 
 def test_preflight_prices_the_nothink_contestant_from_the_probe_measurements(tmp_path):
-    """r7: all four contestants are measured on the V-14 cases (three in s2_calibration2,
-    deepseek_flash_nothink in results/probe), so S-3's preflight needs no worst-case flag."""
+    """All four contestants are measured on the 60 calibration cases (three in
+    archive/results/s2_calibration2, deepseek_flash_nothink in archive/results/probe), so the
+    full run's preflight needs no worst-case flag."""
     from bench.client.providers import FakeProvider
     from bench.gen.build import generate
 
@@ -223,7 +226,7 @@ def test_preflight_prices_the_nothink_contestant_from_the_probe_measurements(tmp
     assert not any("worst case" in x for x in logs)
 
 
-def test_bench_run_defaults_to_the_four_r7_contestants():
+def test_bench_run_defaults_to_the_four_contestants():
     from bench import cli
 
     assert cli.DEFAULT_MODELS.split(",") == [

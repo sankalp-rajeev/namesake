@@ -1,7 +1,8 @@
 """How numbers are printed in report/results.md.
 
-S-6's write-up number check reuses these functions, so a number in the write-up can be
-traced to a value in report/results.json through exactly one formatting rule.
+The write-up number check (`bench publish --check-writeup`) reuses these functions, so a
+number in the write-up can be traced to a value in report/results.json through exactly one
+formatting rule.
 """
 
 from __future__ import annotations

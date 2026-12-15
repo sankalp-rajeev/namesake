@@ -1,4 +1,4 @@
-"""Load config/models.yaml and config/budget.yaml (PRD §5.5 Config)."""
+"""Load config/models.yaml and config/budget.yaml."""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ class ModelSpec:
     price_out: float | None  # USD per 1M output tokens, thinking included
     bucket: str
     max_output_tokens: int | None = None  # None = provider default
-    batch_price_in: float | None = None  # projection only (S-1 option c)
+    batch_price_in: float | None = None  # batch-mode price, for cost projections only
     batch_price_out: float | None = None
-    # Optional thinking setting sent to the provider (probe-cheap). None = provider default:
-    # nothing is sent and result rows record "default", exactly as before.
+    # Optional thinking setting sent to the provider. None = provider default: nothing is
+    # sent and result rows record "default".
     thinking: str | None = None
 
 

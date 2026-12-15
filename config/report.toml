@@ -1,38 +1,38 @@
-# Inputs and outputs of `bench report` (PRD FR-4). Paths are relative to the repo root.
-# CI runs `bench report --check` with this file, so the committed report must have been
-# generated from exactly these inputs (V-10). A missing input renders as "pending".
+# Inputs and outputs of `bench report`. Paths are relative to the repo root.
+# CI runs `bench report --check` with this file, so the committed report must match, byte for
+# byte, what these inputs generate. A missing input renders as "pending".
 
 [inputs]
-# S-5 (PRD r8): the full run. 300 cases x 4 contestants x 3 runs (S-3), prompt p3.
+# The full run: 300 cases x 4 contestants x 3 runs, prompt p3.
 cases = "data/cases/cases_v1.jsonl"
 results_dir = "results"
 grades_dir = "grades"
-labels = "labels/notes_human_80.csv"  # FR-3 / V-8 (r7+): 80 owner labels, 20 per contestant
-ledger = "ledger/razer-wsl.jsonl"
+labels = "labels/notes_human_80.csv"  # 80 human labels for checking the grader, 20 per contestant
+ledger = "ledger/ledger.jsonl"
 
 [models]
-contestants = ["gemini_flash", "gemini_pro", "deepseek_flash", "deepseek_flash_nothink"]  # r7 D-16
-# r8 D-17: deepseek_flash grades a 400-note stratified sample containing the 80 labelled notes.
+contestants = ["gemini_flash", "gemini_pro", "deepseek_flash", "deepseek_flash_nothink"]
+# deepseek_flash grades a 400-note stratified sample containing the 80 labelled notes.
 grader = "deepseek_flash"
-# r8 D-17: gemini_flash's 775 grades made before Google suspended the project, kept as a
+# gemini_flash's 775 grades made before Google suspended the project, kept as a
 # partial secondary result (its kappa is on the labelled notes it graded).
 cross_grader = "gemini_flash"
 cross_grader_partial = true
-# FR-4 (r7 D-16): the same model with thinking on vs off, labelled "Thinking comparison".
+# The same model with thinking on vs off, labelled "Thinking comparison".
 thinking_comparison = ["deepseek_flash", "deepseek_flash_nothink"]
 
 [disclosure]
-# r8 D-17: shown in the report and the Hugging Face data card. Counts come from the grade files.
+# Shown in the report and the Hugging Face data card. Counts come from the grade files.
 grading_suspended_on = "2026-12-14"
 grading_suspended_project = "namesake-bench-3011"
 
 [design]
-runs = 3  # FR-2 (r6 D-15)
-prompt_version = "p3"  # r6 SOP (bench/run/prompt.py)
+runs = 3  # runs per case, to measure run-to-run variance
+prompt_version = "p3"  # SOP prompt version (bench/run/prompt.py)
 rubric_version = "r1"  # bench/grade/rubric.py
-labels_per_contestant = 20  # FR-3: 80 notes, 20 per contestant
+labels_per_contestant = 20  # 80 notes, 20 per contestant
 
-# NFR-1 caps in USD (r5, D-13), shown against ledger totals. Enforcement lives in config/budget.yaml
+# Spend caps in USD, shown against ledger totals. Enforcement lives in config/budget.yaml
 # and the ledger; these are display only.
 [caps]
 google = 55.00

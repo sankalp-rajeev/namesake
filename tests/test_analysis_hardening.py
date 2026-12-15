@@ -1,5 +1,6 @@
-"""Regression tests for the S-5 review findings: version pinning, incomplete runs, the
-provisional / not-validated kappa states, FM-6 flags, hostile inputs, and managed files."""
+"""Regression tests for analysis review findings: version pinning, incomplete runs, the
+provisional / not-validated kappa states, grader-bias flags, hostile inputs, and managed
+files."""
 
 import json
 import os
@@ -40,7 +41,7 @@ def test_rows_at_the_pinned_prompt_version_win_over_earlier_appended_ones(tmp_pa
     def rows(cases):
         old = [make_result(c, "gemini_flash", 0, "CLEAR", prompt_version="p1") for c in cases]
         new = [make_result(c, "gemini_flash", 0, "ESCALATE", prompt_version="p2") for c in cases]
-        return old + new  # S-1 appends new-version rows after the old ones
+        return old + new  # the first calibration run appended new-version rows after old ones
 
     _one_model_world(tmp_path, rows)
     cfg = config(tmp_path, contestants=("gemini_flash",), prompt_version="p2")
@@ -133,7 +134,7 @@ def test_missing_grades_with_complete_labels_is_not_validated_not_unreliable(tmp
     assert "The grader is not reliable" not in md
 
 
-def test_fm6_flags_a_contestant_where_the_grader_disagrees(tmp_path):
+def test_flags_a_contestant_where_the_grader_disagrees(tmp_path):
     build_world(tmp_path)
     r = _results(config(tmp_path))
     ga = r["grader_agreement"]
@@ -206,7 +207,7 @@ def test_bad_result_cost_makes_that_model_pending(tmp_path, value):
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True])
 def test_bad_ledger_cost_makes_spend_pending(tmp_path, value):
     def mutate(root):
-        _edit_jsonl(root / "ledger/razer-wsl.jsonl", lambda rows: rows[0].update(cost_usd=value))
+        _edit_jsonl(root / "ledger/ledger.jsonl", lambda rows: rows[0].update(cost_usd=value))
 
     r, _ = _world_with(tmp_path, mutate)
     assert r["spend"]["status"] == "pending"
@@ -248,8 +249,8 @@ def test_unreadable_file_is_invalid_not_a_crash(tmp_path):
 
 def test_directory_in_place_of_a_file(tmp_path):
     def mutate(root):
-        (root / "ledger/razer-wsl.jsonl").unlink()
-        (root / "ledger/razer-wsl.jsonl").mkdir()
+        (root / "ledger/ledger.jsonl").unlink()
+        (root / "ledger/ledger.jsonl").mkdir()
 
     r, _ = _world_with(tmp_path, mutate)
     assert r["inputs"]["ledger"]["detail"] == "not a regular file"
@@ -388,7 +389,7 @@ def test_off_contract_factor_level_invalidates_the_case_file(tmp_path):
 
     r, md = _world_with(tmp_path, mutate)
     assert r["inputs"]["cases"]["status"] == "invalid"
-    assert "not one of the §5.5 levels" in r["inputs"]["cases"]["detail"]
+    assert "not one of the defined levels" in r["inputs"]["cases"]["detail"]
     assert "weird\\|level" in md  # escaped in the inputs table, so the table stays intact
 
 
@@ -476,7 +477,7 @@ def test_paired_ci_is_narrower_than_an_unpaired_one_on_noisy_data():
     assert a.est is not None and b.est is not None
 
 
-# ------------------------------------------------------------------ PRD r5 additions
+# ------------------------------------------------------------------ added fields and factor sets
 
 
 def test_truncated_responses_count_as_parse_failures(tmp_path):
@@ -494,7 +495,7 @@ def test_truncated_responses_count_as_parse_failures(tmp_path):
     assert "of which truncated" in report.build(cfg)["results.md"].decode()
 
 
-def test_pre_r5_case_files_without_the_new_factors_are_accepted(tmp_path):
+def test_older_case_files_without_the_newer_factors_are_accepted(tmp_path):
     def rows(cases):
         return [make_result(c, "gemini_flash", 0, "ESCALATE") for c in cases]
 
@@ -522,7 +523,7 @@ def test_temperature_applied_is_reported_in_grade_checks(tmp_path):
     assert g["grade_checks"]["temperature_applied"] == {"0": 72}
 
 
-def test_fixture_rows_match_the_s1_response_schema():
+def test_fixture_rows_match_the_response_schema():
     from bench.schema import response_errors
 
     case = make_case(1, "ESCALATE", [("MATCH", True), ("INSUFFICIENT", False)])
@@ -539,7 +540,7 @@ def test_all_correct_accuracy_gets_a_zero_width_mark_and_a_wilson_reference(tmp_
     m = _results(cfg)["models"]["gemini_flash"]
     ref = m["accuracy_wilson_reference"]
     assert (ref["k"], ref["n"]) == (30, 30)
-    assert ref["lo"] == pytest.approx(0.8865, abs=1e-3) and ref["hi"] == 1.0  # S-1: 88.6%–100%
+    assert ref["lo"] == pytest.approx(0.8865, abs=1e-3) and ref["hi"] == 1.0  # 30/30: 88.6%–100%
     md = report.build(cfg)["results.md"].decode()
     assert "100.0% (zero-width CI†)" in md
     assert "gemini_flash 30/30 cases: 88.6%–100.0%" in md

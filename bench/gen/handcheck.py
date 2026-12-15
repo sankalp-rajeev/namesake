@@ -1,10 +1,10 @@
-"""The owner's hand-check of 60 cases (FR-1, V-4, FM-1): selection, sheet and readable view.
+"""Human hand-check of 60 cases against the SOP: selection, sheet and readable view.
 
 Selection is stratified and deterministic: first cover every factor level at least
 ``MIN_PER_LEVEL`` times (greedy, most-needed level first), then fill to n keeping the
-ESCALATE/CLEAR split close to the dataset's. The sheet has the §5.4 columns
+ESCALATE/CLEAR split close to the dataset's. The sheet has the columns
 (case_id, decision_truth, agree, comment); the view shows what a contestant sees plus the
-truth, so the owner can judge each label against the SOP.
+truth, so a reviewer can judge each label against the SOP.
 """
 
 from __future__ import annotations
@@ -61,13 +61,13 @@ def coverage(chosen: list[dict]) -> dict[tuple[str, str], int]:
 
 
 class FilledSheetError(ValueError):
-    """The sheet already holds the owner's answers and the selection no longer matches it."""
+    """The sheet already holds a reviewer's answers and the selection no longer matches it."""
 
 
 def write_sheet(chosen: list[dict], path: Path) -> bool:
     """Write a blank sheet. A sheet that already holds answers (any agree or comment) is never
     overwritten: if its case IDs and decisions equal the selection it is kept as is (returns
-    False); otherwise FilledSheetError, so a changed truth is rechecked deliberately (V-4)."""
+    False); otherwise FilledSheetError, so a changed truth is rechecked deliberately."""
     if path.exists():
         with open(path, encoding="utf-8", newline="") as fh:
             rows = list(csv.DictReader(fh))
@@ -90,7 +90,7 @@ def write_sheet(chosen: list[dict], path: Path) -> bool:
 
 
 def render_view(chosen: list[dict], source: str) -> str:
-    """Markdown the owner can read top to bottom; truth sits below each case's evidence."""
+    """Markdown a reviewer can read top to bottom; truth sits below each case's evidence."""
     out = [
         "# Hand-check: 60 cases (V-4)\n",
         f"Source: `{source}`. For each case, read the evidence as an analyst applying "

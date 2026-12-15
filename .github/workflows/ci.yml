@@ -33,7 +33,7 @@ jobs:
       - name: Pytest (fake mode)
         run: uv run pytest -q
 
-      # V-10: regenerate report/ from the committed inputs and fail if it differs from the
+      # Regenerate report/ from the committed inputs and fail if it differs from the
       # committed copy (stale, hand-edited, or not byte-identical on a clean machine). Kept in
       # this job so the required lint-and-test check enforces it.
       - name: Report is up to date (bench report --check)
@@ -43,7 +43,7 @@ jobs:
           uv run bench report
           git status --porcelain -- report/
           test -z "$(git status --porcelain -- report/)"
-      # S-6 / V-12: every number in docs/writeup.md must trace to report/results.json
+      # Every number in docs/writeup.md must trace to report/results.json
       # (passes trivially until the write-up exists).
       - name: Write-up numbers are traceable (bench publish --check-writeup)
         run: uv run bench publish --check-writeup

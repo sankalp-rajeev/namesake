@@ -1,11 +1,11 @@
-"""LLM prose for case articles via deepseek_flash, with the FR-9 validator and fallback.
+"""LLM prose for case articles via deepseek_flash, with the prose validator and fallback.
 
 For each article, DeepSeek writes 1-3 neutral background sentences (NEUTRAL_VOCAB only) that
 are placed around the template's fact sentences, which stay verbatim (design and rationale in
 bench/gen/prose.py). Each attempt is validated (``check_context`` then ``check_article`` on the
 assembled article); a rejected attempt is retried (up to 3 retries) with the problems fed back.
 If any article of a case still fails, the whole case falls back to template text and
-``prose_model`` is "template" (FR-9).
+``prose_model`` is "template".
 
 Every accepted or rejected output is stored in a committed cache keyed by the prompt hash, so
 a rebuild is offline and byte-identical once the cache is filled.
@@ -26,7 +26,7 @@ from bench.gen.build import CasePlan, DraftArticle, template_prose
 from bench.run.prompt import PROSE_PROMPT_VERSION, PROSE_SCHEMA, build_prose_prompt
 
 PROSE_MODEL_KEY = "deepseek_flash"
-MAX_RETRIES = 3  # FR-9: retry up to 3 times, then fall back to template text
+MAX_RETRIES = 3  # retry up to 3 times, then fall back to template text
 CACHE_PATH = ROOT / "data" / "prose_cache" / "deepseek_flash.jsonl"
 
 
@@ -102,7 +102,7 @@ async def _article(
                 )
             if comp.error is not None:
                 # Provider failure after the client's own retries: not cached, so a later run
-                # tries again (review F13). It still counts as a failed attempt here.
+                # tries again. It still counts as a failed attempt here.
                 feedback = ["the previous request failed; please answer again"]
                 continue
             row = {
@@ -147,7 +147,7 @@ async def write_case_prose(
         problems = [p for _, _, ps in results for p in ps]
         return ProseResult(templates, "template", attempts, True, problems)
     texts = {d.evidence_id: r[0][:2] for d, r in zip(plan.drafts, results, strict=True)}
-    # prose_model = the served version of the accepted outputs, the same live or offline (F14).
+    # prose_model = the served version of the accepted outputs, the same live or offline.
     model = ",".join(sorted({r[0][2] for r in results}))
     return ProseResult(texts, model, attempts, False, [])
 

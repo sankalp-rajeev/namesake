@@ -1,4 +1,4 @@
-"""`bench` command line: gen | run | grade | report | publish (PRD §5.5 CLI)."""
+"""`bench` command line: gen | run | grade | report | publish."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ STAGES: dict[str, str] = {
 }
 
 
-# FR-2 (r7, D-16): the four contestants. The S-1 / V-14 minimal reports keep the original three,
-# so report/s1_results.md and report/s2_calibration*.md stay reproducible.
+# The four contestants. The minimal reports of the earlier calibration runs keep the original
+# three, so archive/report/s1_results.md and s2_calibration*.md stay reproducible.
 DEFAULT_MODELS = "gemini_flash,gemini_pro,deepseek_flash,deepseek_flash_nothink"
 S1_REPORT_MODELS = "gemini_flash,gemini_pro,deepseek_flash"
 
@@ -180,7 +180,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if out_dir is None:
         print("--out-dir is required for paid runs", file=sys.stderr)
         return 2
-    if out_dir.resolve() == (ROOT / "results/s1").resolve():
+    if out_dir.resolve() == (ROOT / "archive/results/s1").resolve():
         print("Refusing to overwrite the S-1 measurements", file=sys.stderr)
         return 2
     cases = [
@@ -272,7 +272,7 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def _cmd_s1_report(args: argparse.Namespace) -> int:
-    """S-1's minimal report (report/s1_results.md), kept so that file stays reproducible."""
+    """Minimal report of the first end-to-end run (archive/report/s1_results.md)."""
     from bench.analysis.s1_report import render
     from bench.config import load_budget, load_models
 

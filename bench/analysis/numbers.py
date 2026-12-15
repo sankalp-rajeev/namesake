@@ -1,7 +1,7 @@
 """report/writeup_numbers.md: every number the write-up and the data card may quote.
 
 Built from the results dict (so from report/results.json) with the same ``fmt`` functions
-as results.md, so each line shows a number exactly as it may appear in prose. S-6's
+as results.md, so each line shows a number exactly as it may appear in prose. The
 write-up check (`bench publish --check-writeup`) allows a number in docs/writeup.md only if
 it appears here or in results.md.
 """
@@ -48,9 +48,9 @@ def writeup_numbers(r: dict) -> str:
         w(f"- Runs per case: {count(d['runs'])}")
     w(f"- Bootstrap resamples: {count(b['resamples'])}; seed {b['seed']}")
     w(f"- Confidence level: {pct(b['ci_level'], 0)}")
-    w(f"- κ threshold (FR-3): {d['kappa_threshold']}")
+    w(f"- κ threshold: {d['kappa_threshold']}")
     w(f"- Human-labelled notes per contestant: {count(d['labels_per_contestant'])}")
-    w(f"- Error-rate target (FR-6): {pct(d['fr6_error_target'], 0)}; retries {d['fr6_retries']}")
+    w(f"- Error-rate target: {pct(d['fr6_error_target'], 0)}; retries {d['fr6_retries']}")
     caps = ", ".join(f"{k} {usd(v)}" for k, v in d["caps_usd"].items())
     w(f"- Spend caps: {caps}")
     w("")

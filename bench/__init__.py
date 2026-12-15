@@ -1,3 +1,3 @@
-"""Namesake v0: an adverse-media alert triage benchmark. Spec: docs/PRD.md."""
+"""Namesake v0: an adverse-media alert triage benchmark."""
 
 __version__ = "0.0.1"

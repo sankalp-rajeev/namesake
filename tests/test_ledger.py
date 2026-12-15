@@ -1,4 +1,4 @@
-"""V-7: ledger caps, refusal of unpriced models, persistence, and a fake run with a $0.01 cap."""
+"""Ledger caps, refusal of unpriced models, persistence, and a fake run with a $0.01 cap."""
 
 import asyncio
 import json
@@ -75,7 +75,7 @@ def test_second_process_is_refused(tmp_path):
 
 
 def test_fake_run_with_one_cent_cap_stops_with_budget_exceeded(tmp_path):
-    """V-7: 'With a $0.01 cap on the fake provider, the run stops with BudgetExceeded'."""
+    """With a $0.01 cap on the fake provider, the run stops with BudgetExceeded."""
     cases = [b.case for b in generate(30)]
     spec = ModelSpec("fake_priced", "fake", "fake-1", 1.0, 1.0, "google", max_output_tokens=200)
     path = tmp_path / "ledger.jsonl"
@@ -143,7 +143,7 @@ def test_crash_between_charge_and_hold_removal_does_not_double_bill(tmp_path):
     assert len(path.read_text().splitlines()) == 1
 
 
-def test_r5_limits():
+def test_configured_caps_and_output_limit():
     from bench.config import load_budget, load_models
 
     assert load_budget().caps == {"google": 55, "deepseek": 5}

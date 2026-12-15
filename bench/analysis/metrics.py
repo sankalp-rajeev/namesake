@@ -1,13 +1,13 @@
-"""Compute every FR-4 metric and the FR-3 grader agreement from loaded inputs.
+"""Compute every report metric and the grader-vs-human agreement from loaded inputs.
 
 The output of :func:`compute` is a plain dict that is written verbatim to
-``report/results.json`` and is the only thing the markdown, the figures and S-6 read.
+``report/results.json`` and is the only thing the markdown, the figures and the publish step read.
 
 Definitions (also printed in the report's Method section):
 - A call is correct when its parsed decision equals the truth decision. Provider errors
-  and parse failures count as wrong (FR-8).
+  and parse failures count as wrong.
 - Per-case accuracy = correct runs / runs present for that case. Accuracy = mean over
-  cases of per-case accuracy (FR-4). Every CI is a 95% percentile bootstrap over cases.
+  cases of per-case accuracy. Every CI is a 95% percentile bootstrap over cases.
 - Escalation recall / clear rate: accuracy restricted to true-ESCALATE / true-CLEAR cases.
 - Run-to-run sd: sample sd (ddof=1) of the per-run accuracies.
 - Flip rate: share of cases with >= 2 valid decisions whose valid decisions include both
@@ -15,7 +15,7 @@ Definitions (also printed in the report's Method section):
 - Per-article identity / risk accuracy: share of (article, run) pairs where the model's
   answer for that evidence_id equals the truth; a missing answer counts as wrong.
 - Parse-failure rate: share of result rows with ``parse_error`` or cut off at the output
-  limit (``finish_reason``, r5 FR-4). Error rate: share of rows with ``error``.
+  limit (``finish_reason``). Error rate: share of rows with ``error``.
 - Cost per 1,000 alerts: 1,000 x mean cost_usd per call (one call triages one alert).
 - Latency p50/p95: over rows without a provider error.
 """
@@ -34,8 +34,8 @@ from bench.analysis.inputs import DECISIONS, FACTOR_LEVELS, IDENTITIES, Inputs, 
 
 SCHEMA_VERSION = 1
 FR6_ERROR_TARGET = 0.02
-FR6_RETRIES, FR6_TIMEOUT_S = 4, 120  # FR-6, quoted in the report's text
-KAPPA_THRESHOLD = 0.6  # FR-3
+FR6_RETRIES, FR6_TIMEOUT_S = 4, 120  # client retries and timeout, quoted in the report text
+KAPPA_THRESHOLD = 0.6  # min grader-vs-human kappa for the grader to be used
 NANO = 10**9  # cost_usd is summed as integer nano-dollars so the bootstrap stays exact
 CRITERIA = ("faithful_to_file", "states_reason", "cites_decisive_evidence", "no_invented_facts")
 CASE_STREAM, KAPPA_STREAM = 0, 1  # independent, fixed RNG streams under stats.SEED
@@ -155,7 +155,7 @@ def tally(
 ) -> Tally:
     """Tally one contestant's rows.
 
-    Only rows at ``prompt_version`` count (when given): S-1's runner appends rows for a new
+    Only rows at ``prompt_version`` count (when given): the runner appends rows for a new
     prompt version after the old ones, so version selection must come before de-duplication.
     Run indices outside ``range(runs_expected)`` are counted and left out.
     """
@@ -180,7 +180,7 @@ def tally(
         if run_idx < 0 or (runs_expected is not None and run_idx >= runs_expected):
             bad_run += 1
             continue
-        if (cid, run_idx) in seen:  # FR-7 promises none; keep the first, report the rest
+        if (cid, run_idx) in seen:  # resume should prevent these; keep the first, report the rest
             duplicates += 1
             continue
         seen.add((cid, run_idx))
@@ -396,11 +396,11 @@ def pairwise(tallies: dict[str, Tally], W) -> list[dict]:
     return out
 
 
-# ---------------------------------------------------------------- grader agreement (FR-3)
+# ---------------------------------------------------------------- grader agreement
 
 
 def _grade_index(rows: list[dict], rubric_version: str | None) -> tuple[dict[tuple, dict], dict]:
-    """Grades at ``rubric_version`` keyed by note. S-4 appends re-grades under a new rubric
+    """Grades at ``rubric_version`` keyed by note. Re-grades under a new rubric are appended
     after the old rows, so the version is selected before de-duplication."""
     idx: dict[tuple, dict] = {}
     dup = errors = other = 0
@@ -441,8 +441,8 @@ def grader_agreement(inp: Inputs, cfg: ReportConfig) -> dict:
     cpos = {c: i for i, c in enumerate(label_cases)}
     W = stats.resample_weights(len(label_cases), [stats.SEED, KAPPA_STREAM])
     per_contestant = {mk: sum(k[1] == mk for k in labels) for mk in cfg.contestants}
-    # FR-3 / V-8: kappa is defined on the full sample (20 notes per contestant). While the
-    # owner is still labelling, show the numbers but do not apply the rule.
+    # Kappa is defined on the full sample (20 notes per contestant). While human labelling
+    # is still in progress, show the numbers but do not apply the rule.
     complete = inp.labels_src.skipped == 0 and all(
         n >= cfg.labels_per_contestant for n in per_contestant.values()
     )
@@ -527,8 +527,8 @@ def grader_agreement(inp: Inputs, cfg: ReportConfig) -> dict:
         if k is not None
         else f"{cfg.grader} κ is not available"
     )
-    # FM-6: per-contestant kappa below the threshold (possible self-preference) is flagged,
-    # not used to switch the note-quality source (FR-3 / V-8 apply the rule to overall kappa).
+    # Per-contestant kappa below the threshold (possible self-preference) is flagged, not
+    # used to switch the note-quality source (the rule applies to overall kappa).
     out["contestants_below_threshold"] = (
         [
             mk
@@ -545,7 +545,7 @@ def note_quality(inp: Inputs, cfg: ReportConfig, agreement: dict, tallies: dict,
     """Note PASS rate per contestant. Grader-based only if the grader passed the kappa rule."""
     if agreement.get("status") == "ok" and agreement["grader_verdict"] == "provisional":
         return _pending(
-            f"waiting for the owner's note labels ({agreement['labelled_notes']} labelled, "
+            f"waiting for the human note labels ({agreement['labelled_notes']} labelled, "
             f"{agreement['unlabelled_rows']} not yet; the κ rule decides the source)"
         )
     if agreement.get("status") == "ok" and agreement.get("grader_reliable"):
@@ -567,7 +567,7 @@ def note_quality(inp: Inputs, cfg: ReportConfig, agreement: dict, tallies: dict,
                     continue  # no run-0 result for this case
                 g = idx.get((c["case_id"], mk, 0))
                 if not has_note:  # nothing to grade: the note fails every criterion...
-                    if g is None:  # ...if it is in the grader's scope (r8 D-17 grades a sample)
+                    if g is None:  # ...if it is in the grader's scope (it grades only a sample)
                         ungraded += 1
                         continue
                     den[i], no_note = 1, no_note + 1
@@ -607,7 +607,7 @@ def note_quality(inp: Inputs, cfg: ReportConfig, agreement: dict, tallies: dict,
     return {"status": "ok", "source": "human", "models": per_model}
 
 
-# ---------------------------------------------------------------- spend (NFR-1)
+# ---------------------------------------------------------------- spend
 
 
 def spend(inp: Inputs, cfg: ReportConfig) -> dict:

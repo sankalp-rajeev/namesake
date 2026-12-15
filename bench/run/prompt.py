@@ -1,8 +1,8 @@
-"""The prompt builder: the ONLY place model input is made (PRD §5.2, FR-2, FM-2).
+"""The prompt builder: the ONLY place model input is made, so truth labels cannot leak into it.
 
-The case is reduced to explicit allow-lists of public fields at every level, so ``truth``, ``factors``,
-``generator`` and anything added to the case later can never reach a model. V-5 checks
-this over every case (tests/test_prompt.py).
+The case is reduced to explicit allow-lists of public fields at every level, so ``truth``,
+``factors``, ``generator`` and anything added to the case later can never reach a model. A
+leakage test checks this over every case (tests/test_prompt.py).
 """
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ from functools import cache
 from bench.config import ROOT
 from bench.grade.rubric import CRITERIA, RUBRIC_VERSION
 
-PROMPT_VERSION = "p3"  # p3: SOP v1 as revised in PRD r6 (step 2: acquittal/dismissal articles)
+PROMPT_VERSION = "p3"  # p3: SOP v1 with the revised step 2 (acquittal/dismissal articles)
 SOP_PATH = ROOT / "data" / "sop_v1.md"
 PUBLIC_FIELDS = ("case_id", "review_date", "customer", "alert", "evidence")
 # Allow-lists at every nesting level: a field added anywhere in the case later never reaches a
-# model unless it is listed here (FM-2).
+# model unless it is listed here, so truth labels cannot leak into a prompt.
 CUSTOMER_FIELDS = (
     "customer_id",
     "full_name",
@@ -108,7 +108,7 @@ Use true only when the criterion is satisfied. Do not include an overall grade."
     return system, json.dumps(user, ensure_ascii=False)
 
 
-# ------------------------------------------------------------------ prose generation (FR-9)
+# ------------------------------------------------------------------ prose generation
 # The prose model is a generator, not a contestant. Its input is one article's facts (the
 # validated template text plus the phrases that must survive verbatim), never truth labels.
 

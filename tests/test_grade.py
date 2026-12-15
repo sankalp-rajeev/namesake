@@ -1,4 +1,4 @@
-"""FR-3 / D-7. Exercise both graders through the §5.5 boundary without network access."""
+"""Exercise both graders through the grade-file contract without network access."""
 
 import asyncio
 import csv
@@ -25,9 +25,10 @@ from bench.grade.runner import grade_all as _grade_all
 from bench.run.prompt import build_grade_prompt, sop_text
 
 YES = dict.fromkeys(CRITERIA, True)
-# These tests exercise the r5-r7 flow (gemini_flash grades every note, deepseek_flash
-# cross-grades the human sample) offline; r8 D-17 grading is tested in test_grade_d17.py.
-R7_CONFIG = ROOT / "config/grader_r7.toml"
+# These tests exercise the earlier flow (gemini_flash grades every note, deepseek_flash
+# cross-grades the human sample) offline; the current sampled deepseek_flash grading is
+# tested in test_grade_sample.py.
+R7_CONFIG = ROOT / "tests/fixtures/grader_r7.toml"
 PRIMARY = load_grader_key(R7_CONFIG)
 
 
@@ -409,8 +410,8 @@ def test_bad_grader_config_fails_before_calls(tmp_path, primary):
     assert not spy.calls
 
 
-def test_r7_sample_is_80_notes_from_four_contestants():
-    """FR-3 (r7): 20 notes per contestant, four contestants, written to notes_human_80.csv."""
+def test_human_sample_is_80_notes_from_four_contestants():
+    """Human sample: 20 notes per contestant, four contestants, written to notes_human_80.csv."""
     from bench.config import load_models
     from bench.grade.review import PER_MODEL, SHEET
 
@@ -418,11 +419,11 @@ def test_r7_sample_is_80_notes_from_four_contestants():
     assert PER_MODEL * len(CONTESTANTS) == 80 and SHEET == "notes_human_80.csv"
 
 
-def test_r8_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):
+def test_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):
     from bench.grade.runner import load_grader_config
 
-    assert PRIMARY == "gemini_flash"  # the r7 flow these tests exercise
-    assert load_grader_config(GRADER_CONFIG) == ("deepseek_flash", 50)  # r8 D-17 default
+    assert PRIMARY == "gemini_flash"  # the earlier flow these tests exercise
+    assert load_grader_config(GRADER_CONFIG) == ("deepseek_flash", 50)  # sampled-grading default
     monkeypatch.setenv("BENCH_FAKE", "1")
     monkeypatch.setattr(command, "ROOT", tmp_path)
     assert cli.main(["grade", "--grades-dir", str(tmp_path / "grades")]) == 2

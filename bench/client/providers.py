@@ -1,4 +1,4 @@
-"""Provider adapters. Only this module imports provider SDKs (PRD §5.5 Client)."""
+"""Provider adapters. Only this module imports provider SDKs."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Protocol
 
 from bench.config import ModelSpec
 
-TIMEOUT_S = 120  # FR-6
+TIMEOUT_S = 120  # seconds per provider call; a timeout is retried like a 429/5xx
 
 
 class TransientError(Exception):
@@ -33,8 +33,8 @@ class PermanentError(Exception):
 
 
 class ProviderSuspended(PermanentError):
-    """A 403, or a response saying the project or account is suspended / permission denied
-    (FM-11). The client stops every remaining call of the process on the first one (V-16)."""
+    """A 403, or a response saying the project or account is suspended / permission denied.
+    The client stops every remaining call of the process on the first one."""
 
 
 def is_suspension(code: int | None, message: str) -> bool:
@@ -86,7 +86,7 @@ def _retryable_status(code: int | None) -> bool:
 
 
 class VertexProvider:
-    """Gemini on Vertex AI via google-genai with vertexai=True (D-4), global endpoint."""
+    """Gemini on Vertex AI via google-genai with vertexai=True, global endpoint."""
 
     def __init__(self, project: str | None = None, location: str | None = None):
         from google import genai
@@ -119,7 +119,7 @@ class VertexProvider:
             response_json_schema=schema,
             temperature=temperature,
             # Always send the limit the ledger reserved against, and never let the SDK chain
-            # continuation requests past it (each hop is billed): NFR-1, FM-5.
+            # continuation requests past it (each hop is billed beyond the reservation).
             max_output_tokens=max_output_tokens(spec),
             automatic_continuation=False,
         )
@@ -159,7 +159,7 @@ class VertexProvider:
         out_tok = (usage.get("candidates_token_count") or 0) + (
             usage.get("thoughts_token_count") or 0
         )
-        # Conservative: any part of the total not itemised above is billed as output (FM-5).
+        # Conservative: any part of the total not itemised above is billed as output.
         unitemised = (usage.get("total_token_count") or 0) - in_tok - out_tok
         if unitemised > 0:
             out_tok += unitemised

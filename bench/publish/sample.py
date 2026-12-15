@@ -1,4 +1,4 @@
-"""The stratified Hugging Face sample (FR-5): a fixed-seed, proportional, stratified draw.
+"""The stratified Hugging Face sample: a fixed-seed, proportional, stratified draw.
 
 Strata are (truth decision, one difficulty factor). Each stratum gets its share of the
 sample by the largest-remainder method, with ties broken by stratum key so the result never

@@ -1,7 +1,7 @@
 """Load the report's inputs from committed files, tolerating anything missing or malformed.
 
 A problem with one input never raises: it gives that input a non-``ok`` status with a
-reason, and the sections that depend on it render as "pending" (FR-4, S-5 brief).
+reason, and the sections that depend on it render as "pending".
 """
 
 from __future__ import annotations
@@ -21,9 +21,9 @@ DEFAULT_CONFIG = ROOT / "config" / "report.toml"
 
 DECISIONS = ("ESCALATE", "CLEAR")
 IDENTITIES = ("MATCH", "NO_MATCH", "INSUFFICIENT")
-# §5.5 factor levels (PRD r5), in contract order (used to order tables and figures).
-# identifier_form and subject_role are new in r5; case files built before r5 (S-1's) don't
-# have them, so a factor may be absent, but only from every case in the file at once.
+# Allowed factor levels of the case format, in its order (used to order tables and figures).
+# identifier_form and subject_role were added later; older case files (the first end-to-end
+# run's) don't have them, so a factor may be absent, but only from every case in the file at once.
 FACTOR_LEVELS: dict[str, tuple[str, ...]] = {
     "name_form": ("exact", "transliteration", "reordered", "partial"),
     "name_commonness": ("common", "rare"),
@@ -50,13 +50,13 @@ class ReportConfig:
     cross_grader: str
     caps: dict[str, float]
     title: str = "Namesake v0 results"
-    runs: int | None = None  # expected runs per case (FR-2: 5); None = whatever is present
+    runs: int | None = None  # expected runs per case; None = whatever is present
     prompt_version: str | None = None  # result rows at this prompt version only
     rubric_version: str | None = None  # grade rows at this rubric version only
-    labels_per_contestant: int = 20  # FR-3: 20 notes per contestant
-    cross_grader_partial: bool = False  # r8 D-17: the second grader stopped part-way
-    thinking_comparison: tuple[str, ...] = ()  # FR-4 (D-16): (thinking on, thinking off)
-    suspension: tuple[str, str] | None = None  # r8 D-17: (date, project) of the suspension
+    labels_per_contestant: int = 20  # human-labelled notes per contestant
+    cross_grader_partial: bool = False  # the second grader stopped part-way
+    thinking_comparison: tuple[str, ...] = ()  # pair to compare: (thinking on, thinking off)
+    suspension: tuple[str, str] | None = None  # (date, project) of the provider's suspension
 
     def resolve(self, p: str) -> Path:
         """Paths are relative to the repo root (not the cwd), so output never depends on it."""
@@ -182,7 +182,7 @@ def read_jsonl(path: Path, shown: str) -> tuple[list[dict], Source]:
         src.status, src.detail = "invalid", f"not UTF-8: {exc.reason}"
         return [], src
     # split on "\n" only: str.splitlines() also splits on U+2028/U+2029/U+0085, which
-    # json.dumps(ensure_ascii=False) leaves raw inside strings (S-1's runner writes that way)
+    # json.dumps(ensure_ascii=False) leaves raw inside strings (the runner writes that way)
     for lineno, line in enumerate(text.split("\n"), 1):
         line = line.removesuffix("\r")
         if not line.strip():
@@ -204,7 +204,7 @@ def read_jsonl(path: Path, shown: str) -> tuple[list[dict], Source]:
 
 
 def _case_problem(c: dict) -> str | None:
-    """The fields the analysis reads from a §5.5 case line; None when usable."""
+    """The fields the analysis reads from a case line; None when usable."""
     if not isinstance(c.get("case_id"), str):
         return "case_id missing"
     t = c.get("truth")
@@ -227,7 +227,7 @@ def _case_problem(c: dict) -> str | None:
         return f"{c['case_id']}: unknown factor(s) {unknown}"
     for k, levels in FACTOR_LEVELS.items():
         if k in f and f[k] not in levels:
-            return f"{c['case_id']}: factors.{k} is {f[k]!r}, not one of the §5.5 levels"
+            return f"{c['case_id']}: factors.{k} is {f[k]!r}, not one of the defined levels"
     return None
 
 
@@ -287,7 +287,7 @@ def _validate(rows: list[dict], src: Source, check) -> list[dict]:
 
 
 def read_labels(path: Path, shown: str) -> tuple[list[dict], Source]:
-    """labels/notes_human_60.csv: case_id, model_key, run_idx, overall, comment (§5.4).
+    """labels/notes_human_60.csv: case_id, model_key, run_idx, overall, comment.
 
     Rows with a blank ``overall`` are not labelled yet and are skipped (counted in detail).
     """

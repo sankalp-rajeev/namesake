@@ -1,5 +1,5 @@
-"""r8 D-17 / FR-3: deepseek_flash grades a seeded stratified 400-note run-0 sample (100 per
-contestant, 50 true-ESCALATE + 50 true-CLEAR) that always contains the owner's 80 labelled
+"""deepseek_flash grades a seeded stratified 400-note run-0 sample (100 per contestant,
+50 true-ESCALATE + 50 true-CLEAR) that always contains the 80 human-labelled
 notes; unparsed answers count FAIL with no call; the human sheet is checked before any call."""
 
 import asyncio
@@ -17,7 +17,7 @@ from tests.test_grade import Spy, inputs, key
 D17 = ROOT / "config/grader.toml"
 
 
-def test_default_config_is_d17():
+def test_default_grader_config_grades_a_sample():
     assert load_grader_config(D17) == ("deepseek_flash", 50)
 
 
@@ -34,7 +34,7 @@ def test_sample_is_400_stratified_contains_the_human_80_and_is_deterministic(tmp
     assert Counter((k[1], cases[k[0]]["truth"]["decision"]) for k in graded) == {
         (m, d): 50 for m in CONTESTANTS for d in ("CLEAR", "ESCALATE")
     }
-    assert not (grades / "gemini_flash.jsonl").exists()  # no Gemini grader in D-17
+    assert not (grades / "gemini_flash.jsonl").exists()  # no Gemini grader in sampled grading
     from bench.grade.runner import load_inputs
 
     c, notes = load_inputs(cases_path, results)

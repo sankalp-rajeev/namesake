@@ -1,4 +1,5 @@
-"""The write-up number check (FR-5, V-12, FM-10).
+"""The write-up number check: guards against numbers in the write-up that the report does
+not support.
 
 Every number in docs/writeup.md must appear in report/writeup_numbers.md or
 report/results.md, both generated from report/results.json, or in the short reviewed
@@ -12,7 +13,7 @@ What is checked, and how:
 - Both ends of a range ("65.3-82.7%", "65.3–82.7%") and both sides of a ratio ("30/30") are
   checked. Unit suffixes are read through ("450ms", "7.9x", "4th"); "k", "M" and "B" are
   reported as ambiguous ("$13k" — write the number out).
-- Not numbers: identifiers glued to letters (FR-4, S-1, r5, p50, gemini-3.8-flash).
+- Not numbers: identifiers glued to letters (GPT-4, ISO-8601, v2, p50, gemini-3.8-flash).
 
 Not checked: URLs, fenced code, inline code that is more than a bare number (so `--n 300`
 is code but `71.4%` in backticks is checked), calendar dates ("14 December 2026",
@@ -118,7 +119,7 @@ def numbers_in(text: str, *, strip: bool = True) -> list[tuple[str, Decimal, str
         if before in "-/":
             prev = text[start - 2] if start >= 2 else ""
             if prev and (prev.isalpha() or prev == "_"):
-                continue  # FR-4, S-1, gemini-3.8, config/run
+                continue  # GPT-4, ISO-8601, gemini-3.8, config/run
         raw = text[start : m.end()]
         try:
             v = Decimal(m.group("int").replace(",", "") + (m.group("frac") or ""))

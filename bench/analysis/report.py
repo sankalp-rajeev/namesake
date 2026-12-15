@@ -1,7 +1,8 @@
 """`bench report`: build report/results.md, results.json and figures from committed files.
 
 :func:`build` returns every output file as bytes, so writing them and checking them
-against the committed copy (``--check``, V-10) use exactly the same code path.
+against the committed copy (``--check``, which CI uses to catch a stale report) use exactly
+the same code path.
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ from bench.analysis import figures, metrics, numbers, render
 from bench.analysis.inputs import ReportConfig, load_inputs
 
 # Files this command owns under the output dir: anything else in figures/ (old formats,
-# subfolders) counts as stale. Other files in report/ (e.g. S-1's s1_results.md) are left alone.
+# subfolders) counts as stale. Other files in report/ (e.g. the first run's s1_results.md) are
+# left alone.
 MANAGED_GLOBS = ("results.md", "results.json", "writeup_numbers.md", "figures/**/*")
 
 

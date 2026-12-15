@@ -1,4 +1,4 @@
-"""S-5 report: known metric values, pending sections, the kappa rule, and V-10."""
+"""Report: known metric values, pending sections, the kappa rule, and byte-identical reruns."""
 
 import json
 import shutil
@@ -159,7 +159,7 @@ def test_bad_inputs_never_crash(tmp_path, breakage):
         "res": tmp_path / "results/gemini_pro.jsonl",
         "grades": tmp_path / "grades/gemini_pro.jsonl",
         "labels": tmp_path / "labels/notes_human_60.csv",
-        "ledger": tmp_path / "ledger/razer-wsl.jsonl",
+        "ledger": tmp_path / "ledger/ledger.jsonl",
     }
     if breakage == "cases_corrupt":
         p["cases"].write_text('{"case_id": "FCB-0001"\n')
@@ -314,8 +314,8 @@ def test_missing_note_counts_as_fail_in_grader_note_quality(tmp_path):
 
 
 def test_missing_note_outside_the_graded_sample_is_ungraded_not_fail(tmp_path):
-    """r8 D-17 grades a sample: an unparsed run-0 note the grader never had in scope must not
-    be counted as a FAIL (it would bias the PASS rate down)."""
+    """The grader scores only a sample: an unparsed run-0 note the grader never had in
+    scope must not be counted as a FAIL (it would bias the PASS rate down)."""
     cfg = _kappa_world(tmp_path, grader_agrees=True)
     path = tmp_path / "results/gemini_flash.jsonl"
     rows = [json.loads(x) for x in path.read_text().splitlines()]
@@ -332,10 +332,10 @@ def test_missing_note_outside_the_graded_sample_is_ungraded_not_fail(tmp_path):
     assert nq["notes_missing"] == 0 and nq["ungraded"] >= 1
 
 
-# ------------------------------------------------------------------ V-10
+# ------------------------------------------------------------------ byte-identical reruns
 
 
-def test_v10_byte_identical_on_rerun(tmp_path):
+def test_report_is_byte_identical_on_rerun(tmp_path):
     build_world(tmp_path)
     cfg = config(tmp_path)
     first = report.build(cfg)
@@ -345,13 +345,13 @@ def test_v10_byte_identical_on_rerun(tmp_path):
         assert first[k] == second[k], k
 
 
-def test_v10_byte_identical_from_a_copied_tree(tmp_path):
+def test_report_is_byte_identical_from_a_copied_tree(tmp_path):
     """Same inputs at a different absolute path give the same bytes (no path leakage)."""
     a, b = tmp_path / "a", tmp_path / "b"
     build_world(a)
     shutil.copytree(a, b)
     rel = dict(cases="data/cases/cases_v1.jsonl", results_dir="results", grades_dir="grades")
-    rel |= dict(labels="labels/notes_human_60.csv", ledger="ledger/razer-wsl.jsonl")
+    rel |= dict(labels="labels/notes_human_60.csv", ledger="ledger/ledger.jsonl")
     fa = report.build(config(a, **{k: str(a / v) for k, v in rel.items()}))
     fb = report.build(config(b, **{k: str(b / v) for k, v in rel.items()}))
     assert fa["figures/accuracy.png"] == fb["figures/accuracy.png"]
@@ -360,7 +360,7 @@ def test_v10_byte_identical_from_a_copied_tree(tmp_path):
     )
 
 
-def test_v10_check_detects_stale_missing_and_extra_files(tmp_path):
+def test_report_check_detects_stale_missing_and_extra_files(tmp_path):
     build_world(tmp_path, n_cases=24, runs=2)
     cfg = config(tmp_path)
     out = tmp_path / "report"
@@ -399,7 +399,7 @@ cases = "{tmp_path}/data/cases/cases_v1.jsonl"
 results_dir = "{tmp_path}/results"
 grades_dir = "{tmp_path}/grades"
 labels = "{tmp_path}/labels/notes_human_60.csv"
-ledger = "{tmp_path}/ledger/razer-wsl.jsonl"
+ledger = "{tmp_path}/ledger/ledger.jsonl"
 [models]
 contestants = ["gemini_flash", "gemini_pro", "deepseek_flash"]
 grader = "gemini_pro"
@@ -420,10 +420,10 @@ dir = "{tmp_path}/out"
     assert "stale" in capsys.readouterr().err
 
 
-# ------------------------------------------------------------------ r8 disclosure, FR-4 label
+# ------------------------------------------------ suspension disclosure, thinking-comparison label
 
 
-def test_d17_disclosure_and_thinking_comparison_label(tmp_path):
+def test_suspension_disclosure_and_thinking_comparison_label(tmp_path):
     from dataclasses import replace
 
     from bench.analysis.render import suspension_disclosure

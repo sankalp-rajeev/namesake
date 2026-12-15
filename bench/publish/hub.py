@@ -1,21 +1,21 @@
-"""Hugging Face Hub operations for `bench publish` (PRD §7.1 human gate, §10, §11).
+"""Hugging Face Hub operations for `bench publish`.
 
-Two owner-only steps, both needing HF_TOKEN:
+Two steps the maintainer runs by hand, both needing HF_TOKEN:
 
 ``push``
     Ensures the dataset repo exists and is **private**, then uploads exactly the build's
     files (nothing else in the folder) and removes remote files the build no longer makes.
-    It never tags. The owner's token is fine-grained ("create repos and read/write/manage
+    It never tags. The maintainer's token is fine-grained ("create repos and read/write/manage
     repos created by this token"), so the repo is created by this command with that token
     and never assumed to exist; a repo that exists but was not created by the token is
     refused with a clear message.
 
 ``make_public``
-    After the owner has reviewed the private dataset on the Hub: tags the reviewed main
+    After the maintainer has reviewed the private dataset on the Hub: tags the reviewed main
     commit with the revision tag (v1) and flips the repo to public.
 
-A revision tag is never moved (§5.9, §11): once v1 exists, push and make_public refuse
-until the config carries a new tag (v1.1) for the correction.
+A revision tag is never moved, so a published v1 is never edited: once v1 exists, push and
+make_public refuse until the config carries a new tag (v1.1) for the correction.
 
 ``api`` is injectable so tests never touch the network; production uses
 ``huggingface_hub.HfApi(token=...)``.
@@ -31,7 +31,7 @@ HUB = "https://huggingface.co/datasets"
 
 
 class PublishError(RuntimeError):
-    """A refusal or failure the owner can act on; the message says what to do."""
+    """A refusal or failure the user can act on; the message says what to do."""
 
 
 def dataset_url(repo_id: str) -> str:
@@ -213,7 +213,7 @@ def _make_public(repo_id: str, tag: str, token: str, *, api=None) -> dict:
             "moved. Set dataset.revision_tag to a new tag for this correction."
         )
     try:
-        if tag not in tags:  # tag the exact commit the owner reviewed
+        if tag not in tags:  # tag the exact commit that was reviewed
             api.create_tag(repo_id, repo_type="dataset", tag=tag, revision=head, exist_ok=False)
         api.update_repo_settings(repo_id, repo_type="dataset", private=False)
     except http_error as exc:
