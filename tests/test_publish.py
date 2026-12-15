@@ -312,7 +312,7 @@ def test_card_not_validated_grader_is_not_called_pending(world):
     report.write(report.build(config(root, runs=2)), root / "report")
     b = pub.build(cfg)
     card = b.files["README.md"].decode()
-    assert "could not be validated against the owner's labels" in card
+    assert "could not be validated against the human labels" in card
     assert "pending" not in card.split("## Results")[1].split("## Limits")[0]
 
 

@@ -545,7 +545,7 @@ def note_quality(inp: Inputs, cfg: ReportConfig, agreement: dict, tallies: dict,
     """Note PASS rate per contestant. Grader-based only if the grader passed the kappa rule."""
     if agreement.get("status") == "ok" and agreement["grader_verdict"] == "provisional":
         return _pending(
-            f"waiting for the owner's note labels ({agreement['labelled_notes']} labelled, "
+            f"waiting for the human note labels ({agreement['labelled_notes']} labelled, "
             f"{agreement['unlabelled_rows']} not yet; the κ rule decides the source)"
         )
     if agreement.get("status") == "ok" and agreement.get("grader_reliable"):

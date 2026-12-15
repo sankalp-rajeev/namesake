@@ -389,7 +389,7 @@ def test_off_contract_factor_level_invalidates_the_case_file(tmp_path):
 
     r, md = _world_with(tmp_path, mutate)
     assert r["inputs"]["cases"]["status"] == "invalid"
-    assert "not one of the §5.5 levels" in r["inputs"]["cases"]["detail"]
+    assert "not one of the defined levels" in r["inputs"]["cases"]["detail"]
     assert "weird\\|level" in md  # escaped in the inputs table, so the table stays intact
 
 

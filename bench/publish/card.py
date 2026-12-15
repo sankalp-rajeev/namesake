@@ -86,11 +86,11 @@ def _yaml(cfg) -> str:
 
 def handcheck_sentence(hc: tuple[int, int] | None, size: int) -> str:
     if hc is None:
-        return f"The owner's hand-check of a stratified {count(size)}-case sample is pending."
+        return f"The hand-check of a stratified {count(size)}-case sample is pending."
     agree, total = hc
     return (
-        f"The owner hand-checked a stratified sample of {count(total)} cases against the "
-        f"procedure and agreed with the label on {count(agree)} of {count(total)}."
+        f"A stratified sample of {count(total)} cases was hand-checked against the procedure; "
+        f"the hand-checker agreed with the label on {count(agree)} of {count(total)}."
     )
 
 
@@ -214,7 +214,7 @@ def render_card(
         "- **Default settings.** Models ran at provider-default sampling and thinking "
         "settings, so results reflect default effort, not maximum capability. The one "
         "exception is deliberate: deepseek_flash_nothink is the same DeepSeek model with "
-        "thinking turned off, as a cost comparison (D-16).\n"
+        "thinking turned off, as a cost comparison.\n"
     )
 
     w("## Intended use\n")
@@ -292,20 +292,20 @@ def _results_section(r: dict) -> str:
         k = near_threshold(g["kappa"]["est"], d["kappa_threshold"])
         ci = num_ci(g["kappa"]).partition(" ")[2]
         lines.append(
-            f"\nCase notes were graded by {d['grader']}; its agreement with the owner's labels "
+            f"\nCase notes were graded by {d['grader']}; its agreement with the human labels "
             f"is Cohen's κ {k} {ci} "
             + (
                 f"(at or above the project's {d['kappa_threshold']} threshold, so note quality "
                 "uses its grades)."
                 if ga["grader_reliable"]
                 else f"(below the project's {d['kappa_threshold']} threshold, so note quality "
-                "uses the owner's labels only)."
+                "uses the human labels only)."
             )
         )
     elif verdict == "not_validated" and nq_ok:
         lines.append(
-            f"\nThe note grader ({d['grader']}) could not be validated against the owner's labels, "
-            "so note quality uses the owner's labels only."
+            f"\nThe note grader ({d['grader']}) could not be validated against the human labels, "
+            "so note quality uses the human labels only."
         )
     else:
         lines.append("\nNote-quality grading and its validation are pending.")

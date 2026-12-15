@@ -318,7 +318,7 @@ def kappa_figure(results: dict) -> bytes | None:
     ax.tick_params(axis="y", length=0)
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
-    ax.set_xlabel(f"Cohen's κ vs the owner's labels, {ci} case-bootstrap CI")
+    ax.set_xlabel(f"Cohen's κ vs the human labels, {ci} case-bootstrap CI")
     _title_with_legend(ax, "Grader agreement with human labels", k)
     fig.tight_layout()
     return _png(fig)

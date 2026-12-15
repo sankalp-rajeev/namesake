@@ -227,7 +227,7 @@ def _case_problem(c: dict) -> str | None:
         return f"{c['case_id']}: unknown factor(s) {unknown}"
     for k, levels in FACTOR_LEVELS.items():
         if k in f and f[k] not in levels:
-            return f"{c['case_id']}: factors.{k} is {f[k]!r}, not one of the §5.5 levels"
+            return f"{c['case_id']}: factors.{k} is {f[k]!r}, not one of the defined levels"
     return None
 
 

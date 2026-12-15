@@ -108,7 +108,7 @@
       "skipped": 0
     },
     "ledger": {
-      "path": "ledger/razer-wsl.jsonl",
+      "path": "ledger/ledger.jsonl",
       "status": "ok",
       "detail": "",
       "sha256": "e52eaaf25e2b41085d4d72096583f570aa8f40113b670c0074761108591ea517",
