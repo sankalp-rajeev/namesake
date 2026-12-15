@@ -74,10 +74,10 @@
       },
       "deepseek_flash": {
         "path": "grades/deepseek_flash.jsonl",
-        "status": "missing",
-        "detail": "file not found",
-        "sha256": null,
-        "records": 0,
+        "status": "ok",
+        "detail": "",
+        "sha256": "08d04678734548f6dfff8a53037e5d5101fb30a5b63832d93e994b35fec6a61e",
+        "records": 400,
         "skipped": 0
       }
     },
@@ -93,8 +93,8 @@
       "path": "ledger/razer-wsl.jsonl",
       "status": "ok",
       "detail": "",
-      "sha256": "6d5ab3e8b3070af430d26f74ad6eae74620ab8d75652940d13e72b933b247d51",
-      "records": 6006,
+      "sha256": "e52eaaf25e2b41085d4d72096583f570aa8f40113b670c0074761108591ea517",
+      "records": 6406,
       "skipped": 0
     }
   },
@@ -1169,17 +1169,18 @@
     "buckets": {
       "deepseek": {
         "cap_usd": 5.0,
-        "spent_usd": 2.840534,
-        "share_of_cap": 0.568107,
+        "spent_usd": 3.525066,
+        "share_of_cap": 0.705013,
         "within_cap": true,
-        "calls": 2782,
+        "calls": 3182,
         "estimated_rows": 0,
         "by_purpose": {
           "contestant": 2.188467,
+          "grader": 0.684532,
           "prose": 0.652067
         },
         "by_model": {
-          "deepseek_flash": 2.289131,
+          "deepseek_flash": 2.973664,
           "deepseek_flash_nothink": 0.551403
         }
       },
