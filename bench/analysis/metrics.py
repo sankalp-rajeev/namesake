@@ -658,6 +658,7 @@ def compute(inp: Inputs, cfg: ReportConfig) -> dict:
             "contestants": list(cfg.contestants),
             "grader": cfg.grader,
             "cross_grader": cfg.cross_grader,
+            **({"cross_grader_partial": True} if cfg.cross_grader_partial else {}),
             "bootstrap": {
                 "resamples": stats.RESAMPLES,
                 "seed": stats.SEED,

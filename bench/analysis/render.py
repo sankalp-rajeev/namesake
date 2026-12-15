@@ -379,7 +379,16 @@ def render(r: dict, figures: set[str]) -> str:
             ks = [num_ci(x["kappa"])] + [
                 num_ci(x["kappa_per_contestant"].get(m)) for m in d["contestants"]
             ]
-            w(f"| {g} | {count(x['pairs'])} | {pct(x['raw_agreement'])} | " + " | ".join(ks) + " |")
+            label = (
+                f"{g} (partial: graded before the project suspension, D-17)"
+                if g == d.get("cross_grader") and d.get("cross_grader_partial")
+                else g
+            )
+            w(
+                f"| {label} | {count(x['pairs'])} | {pct(x['raw_agreement'])} | "
+                + " | ".join(ks)
+                + " |"
+            )
         w("")
         main = ga["graders"].get(d["grader"], {})
         verdict = ga["grader_verdict"]
@@ -393,7 +402,7 @@ def render(r: dict, figures: set[str]) -> str:
         elif verdict == "reliable":
             w(
                 f"**Rule (FR-3):** {ga['rule']}, so the grader is treated as reliable and note "
-                f"quality below uses its grades of all run-0 notes.\n"
+                f"quality below uses its grades.\n"
             )
         elif verdict == "not_reliable":
             w(
@@ -466,8 +475,9 @@ def render(r: dict, figures: set[str]) -> str:
         _pending(w, nq)
     elif nq["source"] == "grader":
         w(
-            f"Share of run-0 case notes that {nq['grader']} graded PASS on all four rubric "
-            "criteria (a missing note counts as FAIL). Validated by the κ rule above.\n"
+            f"Share of the run-0 case notes {nq['grader']} graded that it graded PASS on all "
+            "four rubric criteria (a missing note counts as FAIL; notes outside the graded "
+            "sample are counted as Ungraded and left out). Validated by the κ rule above.\n"
         )
         w(
             "| Model | PASS rate | Faithful to file | States reason | Cites decisive evidence | "
