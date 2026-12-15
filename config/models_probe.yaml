@@ -1,0 +1,47 @@
+# Cheaper-setup probe (branch probe-cheap). NOT part of the benchmark: used only via
+# `bench run --models-config config/models_probe.yaml`. Same conventions as config/models.yaml:
+# prices are USD per 1M tokens, output prices include thinking tokens, a null price is refused
+# by the ledger (NFR-1), and max_output_tokens is the worst case each reservation holds.
+# `thinking` (optional): sent to the provider and recorded on every result row; absent means
+# provider default (nothing sent, rows record "default").
+models:
+  deepseek_flash_nothink:
+    provider: deepseek
+    model_id: deepseek-flash
+    # Same floating alias as deepseek_flash (served as DeepSeek-V4.1-Flash-1214 on 2026-12-14);
+    # the response `model` and `system_fingerprint` are recorded on every row.
+    # Thinking disabled: request body {"thinking": {"type": "disabled"}}, sent through the
+    # OpenAI SDK's extra_body. "If set to `disabled`, then use non-thinking model."
+    #   https://api-docs.deepseek.com/api/create-chat-completion (`thinking`), checked 2026-12-14
+    #   https://api-docs.deepseek.com/guides/thinking_mode ("you need to pass the thinking
+    #   parameter within extra_body"), checked 2026-12-14
+    # Price: same per-token rates in both modes; peak, cache miss (off-peak is half, cache hits
+    # $0.006). https://api-docs.deepseek.com/quick_start/pricing, checked 2026-12-14.
+    price_in: 0.30
+    price_out: 1.20
+    bucket: deepseek
+    max_output_tokens: 16384
+    thinking: disabled
+  gemini_flash_lite:
+    provider: vertex
+    model_id: gemini-3.1-flash-lite
+    # Cheapest Flash-Lite serving in namesake-bench-3011 (global endpoint) on 2026-12-14:
+    # countTokens succeeded for gemini-3.1-flash-lite and gemini-3.5-flash-lite and returned
+    # 404 for gemini-2.5-flash-lite and gemini-2.0-flash-lite (retired).
+    # Lifecycle: GA, released 2026-05-07, retires "May 7, 2027 or later":
+    #   https://docs.cloud.google.com/gemini/platform/models/model-versions, checked 2026-12-14.
+    # Endpoints: global; multi-region us, eu:
+    #   https://docs.cloud.google.com/gemini/platform/models/gemini/3-1-flash-lite, checked 2026-12-14.
+    # Thinking: provider default (not sent), which is MINIMAL for Gemini 3.1 Flash-Lite:
+    #   https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking, checked 2026-12-14.
+    # Price: Vertex Standard PayGo, global endpoint: $0.25 input / $1.50 output (including
+    # thinking) per 1M tokens; non-global endpoints are $0.275 / $1.65.
+    # Source: https://cloud.google.com/vertex-ai/generative-ai/pricing, checked 2026-12-14,
+    #   Standard, Global (confirmed by the owner). Same rates on the Gemini API pricing page
+    #   https://ai.google.dev/gemini-api/docs/pricing (gemini-3.5-flash-lite: $0.30 / $2.50).
+    # Endpoint: global, like the other Vertex models (VertexProvider uses GOOGLE_CLOUD_LOCATION,
+    #   "global" in .env and by default).
+    price_in: 0.25
+    price_out: 1.50
+    bucket: google
+    max_output_tokens: 16384

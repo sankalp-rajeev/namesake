@@ -13,6 +13,14 @@ from bench.ledger import Ledger
 from bench.run.prompt import PROMPT_VERSION
 from bench.run.runner import load_rows, result_key, run_all
 
+# PRD r7 V-6: the fake-mode proof stays at 4,500 keys (3 contestants x 5 runs x 300 cases);
+# the real S-3 run is 3,600 (4 contestants x 3 runs).
+PROOF_MODELS = ("gemini_flash", "gemini_pro", "deepseek_flash")
+
+
+def _models():
+    return {k: v for k, v in load_models().items() if k in PROOF_MODELS}
+
 
 def _run(root, cases, halfway=None):
     def progress(line):
@@ -20,7 +28,7 @@ def _run(root, cases, halfway=None):
             halfway.send(line)
             halfway.recv()  # Keep the process at this exact checkpoint until SIGKILL.
 
-    models = load_models()
+    models = _models()
     with Ledger(root / "ledger.jsonl", load_budget().caps) as ledger:
         client = Client(models, ledger, fake=True)
         return asyncio.run(run_all(cases, list(models), 5, client, root / "results", log=progress))
@@ -29,7 +37,7 @@ def _run(root, cases, halfway=None):
 def test_kill_and_resume_4500(tmp_path, monkeypatch):
     monkeypatch.setenv("BENCH_FAKE", "1")
     cases = [b.case for b in generate(300)]
-    models = load_models()
+    models = _models()
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
     process = ctx.Process(target=_run, args=(tmp_path, cases, child))

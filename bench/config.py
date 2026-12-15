@@ -23,6 +23,18 @@ class ModelSpec:
     max_output_tokens: int | None = None  # None = provider default
     batch_price_in: float | None = None  # projection only (S-1 option c)
     batch_price_out: float | None = None
+    # Optional thinking setting sent to the provider (probe-cheap). None = provider default:
+    # nothing is sent and result rows record "default", exactly as before.
+    thinking: str | None = None
+
+
+# Accepted `thinking` values per provider (lower case in config):
+# deepseek: the request's thinking.type (https://api-docs.deepseek.com/api/create-chat-completion)
+# vertex: Gemini 3+ thinking_level (https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking)
+THINKING_VALUES = {
+    "deepseek": frozenset({"enabled", "disabled"}),
+    "vertex": frozenset({"minimal", "low", "medium", "high"}),
+}
 
 
 @dataclass(frozen=True)
@@ -47,8 +59,22 @@ def load_models(path: Path | str = ROOT / "config/models.yaml") -> dict[str, Mod
             max_output_tokens=m.get("max_output_tokens"),
             batch_price_in=m.get("batch_price_in"),
             batch_price_out=m.get("batch_price_out"),
+            thinking=_thinking(key, m),
         )
     return specs
+
+
+def _thinking(key: str, m: dict) -> str | None:
+    value = m.get("thinking")
+    if value is None:
+        return None
+    allowed = THINKING_VALUES.get(m["provider"], frozenset())
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError(
+            f"{key}: thinking {value!r} not supported for {m['provider']} "
+            f"(allowed: {sorted(allowed) or 'none'})"
+        )
+    return value
 
 
 def load_budget(path: Path | str = ROOT / "config/budget.yaml") -> Budget:

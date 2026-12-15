@@ -10,6 +10,9 @@ from bench.ledger import BudgetExceeded, Ledger, cost_usd, max_output_tokens
 
 S1_RESULTS = ROOT / "results/s1"
 S2_RESULTS = ROOT / "results/s2_calibration2"  # V-14 attempt 2: gen-0.3.0 cases, prompt p3
+# The cheaper-setup probe ran deepseek_flash_nothink (r7 D-16) on the same 60 cases at the same
+# prompt, so its rows are measurements of the same kind; a model is priced from its own file.
+PROBE_RESULTS = ROOT / "results/probe"
 
 
 def mean_cost(spec: ModelSpec, rows: list[dict]) -> float:
@@ -36,8 +39,13 @@ def preflight(
     concurrency: int,
     load_rows: Callable[[Path], list[dict]],
     log: Callable[[str], None],
+    worst_case_unmeasured: bool = False,
 ) -> None:
-    """Use measured means plus the excess cost of the largest simultaneous holds."""
+    """Use measured means plus the excess cost of the largest simultaneous holds.
+
+    A model with no measurement rows is refused (S-3 safety), unless ``worst_case_unmeasured``
+    is set (probe runs, explicit CLI opt-in): then every one of its calls is budgeted at its
+    worst case (estimated input plus max_output_tokens at list price)."""
     projected = defaultdict(float)
     extra = defaultdict(list)
     # Select once for the whole run. Never mask partial calibration data by
@@ -52,8 +60,24 @@ def preflight(
             continue
         if not projected:
             log(f"Preflight token source: {label} ({source})")
-        mean = mean_cost(spec, load_rows(source / f"{key}.jsonl"))
+        path = source / f"{key}.jsonl"
+        if source == S2_RESULTS and not path.exists() and (PROBE_RESULTS / f"{key}.jsonl").exists():
+            path = PROBE_RESULTS / f"{key}.jsonl"
+        rows = load_rows(path)
+        if not rows and worst_case_unmeasured:
+            worst_total = sum(cost_usd(spec, size, max_output_tokens(spec)) for size in sizes)
+            projected[spec.bucket] += worst_total
+            log(
+                f"{label} has no measurements for {key}: budgeting all {len(sizes)} calls at "
+                f"their worst case, ${worst_total:.4f}"
+            )
+            continue
+        mean = mean_cost(spec, rows)
         projected[spec.bucket] += len(sizes) * mean
+        log(
+            f"{label} estimate {key} ({path.parent.name}): {len(sizes)} calls x ${mean:.5f} = "
+            f"${len(sizes) * mean:.4f}"
+        )
         for size in sizes:
             worst = cost_usd(spec, size, max_output_tokens(spec))
             extra[spec.bucket, spec.provider].append(max(0.0, worst - mean))

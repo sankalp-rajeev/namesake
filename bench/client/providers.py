@@ -108,6 +108,8 @@ class VertexProvider:
             max_output_tokens=max_output_tokens(spec),
             automatic_continuation=False,
         )
+        if spec.thinking is not None:  # absent = provider default, nothing sent (unchanged)
+            cfg.thinking_config = self._types.ThinkingConfig(thinking_level=spec.thinking.upper())
         try:
             resp = await self._client.aio.models.generate_content(
                 model=spec.model_id, contents=user, config=cfg
@@ -183,6 +185,11 @@ class DeepSeekProvider:
         from bench.ledger import max_output_tokens
 
         kwargs["max_tokens"] = max_output_tokens(spec)  # the limit the ledger reserved against
+        if spec.thinking is not None:  # absent = provider default (thinking on), nothing sent
+            # "When using Chat Completion with the OpenAI SDK to set the thinking parameter, you
+            # need to pass the thinking parameter within extra_body."
+            # https://api-docs.deepseek.com/guides/thinking_mode (checked 2026-12-14)
+            kwargs["extra_body"] = {"thinking": {"type": spec.thinking}}
         try:
             resp = await self._client.chat.completions.create(
                 model=spec.model_id,

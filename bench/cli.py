@@ -19,7 +19,10 @@ STAGES: dict[str, str] = {
 }
 
 
-DEFAULT_MODELS = "gemini_flash,gemini_pro,deepseek_flash"
+# FR-2 (r7, D-16): the four contestants. The S-1 / V-14 minimal reports keep the original three,
+# so report/s1_results.md and report/s2_calibration*.md stay reproducible.
+DEFAULT_MODELS = "gemini_flash,gemini_pro,deepseek_flash,deepseek_flash_nothink"
+S1_REPORT_MODELS = "gemini_flash,gemini_pro,deepseek_flash"
 
 
 def _stub(stage: str) -> int:
@@ -208,6 +211,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     out_dir,
                     concurrency=args.concurrency,
                     limit=args.limit,
+                    preflight_worst_case_unmeasured=args.preflight_worst_case_unmeasured,
                     log=lambda line: print(line, flush=True),
                 )
             )
@@ -272,7 +276,7 @@ def _cmd_s1_report(args: argparse.Namespace) -> int:
         print("--s1-minimal needs --cases, --results-dir and --out", file=sys.stderr)
         return 2
     models = load_models(args.models_config)
-    keys = [k.strip() for k in (args.models or DEFAULT_MODELS).split(",") if k.strip()]
+    keys = [k.strip() for k in (args.models or S1_REPORT_MODELS).split(",") if k.strip()]
     from bench.run.prompt import PROMPT_VERSION
 
     text = render(
@@ -440,6 +444,12 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--out-dir")
     r.add_argument("--concurrency", type=int, default=8, help="per provider (NFR-2)")
     r.add_argument("--limit", type=int, help="at most this many new calls (smoke tests)")
+    r.add_argument(
+        "--preflight-worst-case-unmeasured",
+        action="store_true",
+        help="budget models with no token measurements at their worst case instead of "
+        "refusing them (probe runs only; S-3 keeps the refusal)",
+    )
     r.add_argument("--paid", action="store_true", help="required for real (paid) provider calls")
     r.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
     r.add_argument("--budget-config", default=str(ROOT / "config/budget.yaml"))
