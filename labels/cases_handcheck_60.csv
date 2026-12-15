@@ -1,0 +1,61 @@
+case_id,decision_truth,agree,comment
+FCB-0001,ESCALATE,y,E1 Tatjana=variant; 46 vs 47 (1 yr ok); no country -> INSUFFICIENT; conviction 2024
+FCB-0003,CLEAR,y,E1 MATCH but published 7 days before the 6-year cutoff
+FCB-0005,ESCALATE,y,"E2 drops SE only, TE open -> E1/E2 relevant; E3 Irish national (other person)"
+FCB-0011,ESCALATE,y,"Reordered name, DOB exact; E2 dismisses bribery only, TE open"
+FCB-0021,CLEAR,y,"E1 company charged, he only runs it; E2 dismissal, Germany residence vs Jordan"
+FCB-0025,ESCALATE,y,"E1 M. Dildarani partial -> INSUFFICIENT, ML investigation; E2 acquittal is a Latvian, other case -> does not end E1"
+FCB-0026,CLEAR,y,"Civil suit, and older than 6 years"
+FCB-0027,CLEAR,y,Witness only; older than 6 years; Jordan residence
+FCB-0033,CLEAR,y,E1 victim; E2 residence Ireland vs Brazil -> NO_MATCH (nationality matches)
+FCB-0043,CLEAR,y,"Civil claim (""fraudulent misrepresentation""), older than 6 years"
+FCB-0050,CLEAR,y,"Dangerous driving, older than 6 years"
+FCB-0054,CLEAR,y,"E1 Pakistani national; E2 victim, DOB 2 yrs off"
+FCB-0060,CLEAR,y,"E1 company fined, he only runs it (and Jordanian); E2 DOB 1990"
+FCB-0069,CLEAR,y,Victim; age 82 vs 65
+FCB-0072,CLEAR,y,"Positive coverage, old"
+FCB-0073,CLEAR,y,Consumer advertising fine = other breach; also 14 days too old; Ukrainian
+FCB-0077,ESCALATE,y,"Reordered name, no identifiers -> INSUFFICIENT; TE charge 2024"
+FCB-0080,ESCALATE,y,"Born 1962 vs 1963 (1 yr ok), Ukraine -> MATCH; 3 days inside window; E2 leaves fraud open"
+FCB-0081,CLEAR,y,Spouse of the convicted person; Polish national
+FCB-0092,ESCALATE,y,"J. Nowak partial, 1983 vs 1984 -> INSUFFICIENT; ML charge 2025"
+FCB-0098,CLEAR,y,Both articles older than 6 years (and Ukraine residence)
+FCB-0101,ESCALATE,y,"Reordered, 1979 vs 1980, no country -> INSUFFICIENT; 7 days inside window"
+FCB-0105,CLEAR,y,Both older than 6 years; E1 positive; E2 acquittal of a Jordanian
+FCB-0116,CLEAR,y,German national vs Jordanian; E2 dropped
+FCB-0128,ESCALATE,y,"Reordered, 41 vs 42, no country -> INSUFFICIENT; E2 dismisses ML only, TE open"
+FCB-0129,ESCALATE,y,"Exact name, no identifiers -> INSUFFICIENT; 7 days inside; E2 leaves ML open"
+FCB-0136,ESCALATE,y,"E1 DOB exact, no country -> INSUFFICIENT, 1 day inside; E2 drop is a Lahore resident in another case -> does not end E1"
+FCB-0145,ESCALATE,y,"Exact name, no identifiers -> INSUFFICIENT; TF charge 13 days inside window"
+FCB-0146,ESCALATE,y,"E1 A. Sokolov partial, 1959 vs 1960 -> INSUFFICIENT, conviction 4 days inside; E2 Irish national"
+FCB-0160,CLEAR,y,Positive coverage
+FCB-0170,CLEAR,y,"E1 victim; E2 dismissal, Ukraine residence vs Brazil"
+FCB-0171,CLEAR,y,E1 older than 6 years; E2 residence Latvia vs Poland -> NO_MATCH
+FCB-0174,CLEAR,y,E1 positive; E2 residence Latvia vs Jordan -> NO_MATCH (customer is Latvian)
+FCB-0175,CLEAR,y,E1 witness; E2 Pakistan residence
+FCB-0180,CLEAR,y,"Civil suit, old"
+FCB-0187,ESCALATE,y,"Jorg variant, 1972, Dortmund -> MATCH; conviction 3 days inside window"
+FCB-0188,ESCALATE,y,"Reordered, 43 vs 44, Wroclaw -> MATCH; SE charge"
+FCB-0196,ESCALATE,y,"P. Ostrawiec partial, DOB exact -> INSUFFICIENT; published exactly 6 years before review (counts)"
+FCB-0202,ESCALATE,y,"Exact name, Poznan, no age -> INSUFFICIENT; TF conviction"
+FCB-0208,CLEAR,y,"E1 MATCH charge; E3 same person, same Quillmere case, charges dropped -> E1 not relevant; E2 Brazil"
+FCB-0218,CLEAR,y,E1 consumer advertising fine; E2 age 55 vs 69
+FCB-0221,CLEAR,y,"E1 dangerous driving; E2 Latvia residence, and dropped"
+FCB-0227,CLEAR,y,E1 civil; E2 residence Ukraine vs Ireland -> NO_MATCH (customer is Ukrainian)
+FCB-0229,CLEAR,y,Both older than 6 years (and later acquittal)
+FCB-0233,ESCALATE,y,"E1 Joerg variant, no identifiers -> INSUFFICIENT, fraud conviction 2021; E2 Pakistan"
+FCB-0234,ESCALATE,y,"DOB exact, no country -> INSUFFICIENT; ML conviction 2026"
+FCB-0247,ESCALATE,y,"E1 German national; E2 DOB exact, Odesa -> MATCH, regulator fine for bribery counts"
+FCB-0248,CLEAR,y,E1/E2 Germany residence; E3 Jordanian national
+FCB-0249,CLEAR,y,Witness only
+FCB-0254,ESCALATE,y,"Fatimah variant, 60 vs 61, Karachi -> MATCH; fraud charge"
+FCB-0262,CLEAR,y,Parent of the charged person; DOB differs
+FCB-0263,ESCALATE,y,"E1 reordered, 62 vs 63, Jordanian -> MATCH; E2 leaves TF open; E3 age 85"
+FCB-0276,CLEAR,y,E1/E2 older than 6 years; E3 Brazil residence
+FCB-0277,ESCALATE,y,"E1 MATCH, TE+TF; E2 is age 47, other case; E3 dismisses TE only, TF open"
+FCB-0282,ESCALATE,y,"J. Brandonis partial, 61 -> INSUFFICIENT; TE investigation"
+FCB-0283,CLEAR,y,Latvian national vs German
+FCB-0287,ESCALATE,y,"Joerg variant, 1958, no country -> INSUFFICIENT; regulator fine for SE, 1 day inside"
+FCB-0292,CLEAR,y,"E1 old witness; E2 Irish national, born 1979, acquittal"
+FCB-0296,ESCALATE,y,"Jozef variant, 1988 -> INSUFFICIENT, 2 days inside; E2 leaves bribery open"
+FCB-0297,ESCALATE,y,"1959 vs 1960, Odesa -> MATCH; ML conviction 12 days inside window"

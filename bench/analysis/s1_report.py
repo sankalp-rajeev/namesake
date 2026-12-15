@@ -18,8 +18,8 @@ from bench.ledger import estimate_input_tokens, max_output_tokens
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.run.runner import load_rows
 
-FULL_RUNS, FULL_CASES = 5, 300  # PRD FR-2
-GRADER_KEY, CROSS_GRADER_KEY = "gemini_pro", "deepseek_flash"  # D-7
+FULL_RUNS, FULL_CASES = 3, 300  # PRD FR-2 (r6, D-15: 3 runs per case)
+GRADER_KEY, CROSS_GRADER_KEY = "gemini_flash", "deepseek_flash"  # D-7 (r5: gemini_flash grades)
 GRADED_NOTES, CROSS_GRADED_NOTES = 900, 60  # FR-3
 PROSE_ARTICLES_EST = 600  # S-2: ~2 articles per case x 300 cases
 PROSE_ATTEMPTS_EST, PROSE_ATTEMPTS_MAX = 1.5, 4  # FR-9: up to 3 retries per article
@@ -80,12 +80,14 @@ class ModelStats:
     excluded: int = 0
 
 
-def model_stats(key: str, rows: list[dict], truth: dict[str, dict]) -> ModelStats:
-    """Run 0 at the current prompt version only; a case with no row counts as wrong."""
+def model_stats(
+    key: str, rows: list[dict], truth: dict[str, dict], prompt_version: str = PROMPT_VERSION
+) -> ModelStats:
+    """Run 0 at the given prompt version only; a case with no row counts as wrong."""
     st = ModelStats(key, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], [], [], [], [])
     by_case: dict[str, dict] = {}
     for r in rows:
-        if r["run_idx"] != 0 or r["prompt_version"] != PROMPT_VERSION or r["case_id"] not in truth:
+        if r["run_idx"] != 0 or r["prompt_version"] != prompt_version or r["case_id"] not in truth:
             st.excluded += 1
         else:
             by_case[r["case_id"]] = r
@@ -244,26 +246,103 @@ def projection_options(
     return "\n".join(out) + "\n"
 
 
+def _correct_by_case(rows: list[dict], truth: dict[str, dict], prompt_version: str) -> dict:
+    out = {cid: False for cid in truth}
+    for r in rows:
+        if r["run_idx"] == 0 and r["prompt_version"] == prompt_version and r["case_id"] in truth:
+            p = r["parsed"]
+            out[r["case_id"]] = p is not None and p["decision"] == truth[r["case_id"]]["decision"]
+    return out
+
+
+def factor_table(
+    cases: list[dict], results_dir: Path, model_keys: list[str], prompt_version: str
+) -> str:
+    """Decision accuracy per factor level and model (V-14 'per-factor accuracy listed')."""
+    truth = {c["case_id"]: c["truth"] for c in cases}
+    correct = {
+        mk: _correct_by_case(load_rows(results_dir / f"{mk}.jsonl"), truth, prompt_version)
+        for mk in model_keys
+    }
+    levels: dict[tuple[str, str], list[str]] = {}
+    for c in cases:
+        for k, v in c["factors"].items():
+            levels.setdefault((k, v), []).append(c["case_id"])
+    out = [
+        "## Accuracy by factor level\n",
+        "Decision accuracy on the cases with each level (a case has one level of every factor, so "
+        "levels overlap; small cells are noisy). ESC = share of those cases whose truth is "
+        "ESCALATE.\n",
+        "| Factor | Level | Cases | ESC | " + " | ".join(model_keys) + " |",
+        "|---|---|---|---|" + "---|" * len(model_keys),
+    ]
+    from bench.gen.build import FACTOR_LEVELS
+
+    for factor, lvls in FACTOR_LEVELS.items():
+        for lvl in lvls:
+            ids = levels.get((factor, lvl), [])
+            if not ids:
+                out.append(f"| {factor} | {lvl} | 0 | n/a |" + " n/a |" * len(model_keys))
+                continue
+            esc = sum(truth[i]["decision"] == "ESCALATE" for i in ids) / len(ids)
+            cells = [
+                f"{pct(sum(correct[mk][i] for i in ids) / len(ids))} "
+                f"({sum(correct[mk][i] for i in ids)}/{len(ids)})"
+                for mk in model_keys
+            ]
+            out.append(
+                f"| {factor} | {lvl} | {len(ids)} | {pct(esc)} | " + " | ".join(cells) + " |"
+            )
+    out.append("")
+    return "\n".join(out) + "\n"
+
+
+def v14_gate(accs: dict[str, float]) -> str:
+    valid = {k: v for k, v in accs.items() if not math.isnan(v)}
+    if len(valid) != len(accs) or not valid:
+        verdict, why = "INCOMPLETE", "a model has no accuracy"
+    else:
+        best_k = max(sorted(valid), key=lambda k: valid[k])
+        worst_k = min(sorted(valid), key=lambda k: valid[k])
+        ok = valid[best_k] <= 0.95 and valid[worst_k] >= 0.50
+        verdict = "PASS" if ok else "FAIL"
+        why = (
+            f"best {best_k} {pct(valid[best_k])} (must be <= 95%), "
+            f"worst {worst_k} {pct(valid[worst_k])} (must be >= 50%)"
+        )
+    return (
+        "## V-14 gate\n\n"
+        f"Gate (PRD V-14): best contestant accuracy <= 95% and worst >= 50%. **{verdict}**: {why}.\n"
+    )
+
+
 def render(
     cases_path: Path,
     results_dir: Path,
     models: dict[str, ModelSpec],
     budget: Budget,
     model_keys: list[str],
+    prompt_version: str = PROMPT_VERSION,
+    kind: str = "s1",
 ) -> str:
+    calibration = kind == "calibration"
     cases = [
         json.loads(x) for x in cases_path.read_text(encoding="utf-8").splitlines() if x.strip()
     ]
     truth = {c["case_id"]: c["truth"] for c in cases}
     stats = {
-        mk: model_stats(mk, load_rows(results_dir / f"{mk}.jsonl"), truth) for mk in model_keys
+        mk: model_stats(mk, load_rows(results_dir / f"{mk}.jsonl"), truth, prompt_version)
+        for mk in model_keys
     }
     n_esc = sum(t["decision"] == "ESCALATE" for t in truth.values())
     incomplete = {mk: s.missing for mk, s in stats.items() if s.missing}
 
     out: list[str] = []
     w = out.append
-    w(f"# Namesake S-1 results ({len(cases)}-case end-to-end slice)\n")
+    if calibration:
+        w(f"# Namesake V-14 calibration ({len(cases)} hardened cases, PRD r6)\n")
+    else:
+        w(f"# Namesake S-1 results ({len(cases)}-case end-to-end slice)\n")
     w(
         f"Generated by `bench report` from `{cases_path.as_posix()}` and "
         f"`{results_dir.as_posix()}/*.jsonl`. Do not edit by hand.\n"
@@ -272,7 +351,7 @@ def render(
         w(f"**INCOMPLETE:** cases with no result row (counted as wrong): {incomplete}.\n")
     w(
         f"Cases: {len(cases)} ({n_esc} ESCALATE, {len(cases) - n_esc} CLEAR). Rows used: run 0 at "
-        f"prompt version `{PROMPT_VERSION}`; other rows are excluded and counted below. Errors, parse "
+        f"prompt version `{prompt_version}`; other rows are excluded and counted below. Errors, parse "
         "failures and missing rows count as wrong (FR-8).\n"
     )
     w(
@@ -320,7 +399,7 @@ def render(
     )
     w(
         "| Model | Price in/out ($/1M) | Mean input tok | Mean output tok (incl. thinking) | "
-        "p95 / max output tok | Mean cost/call | Max cost/call | S-1 total | p50 / p95 latency |"
+        "p95 / max output tok | Mean cost/call | Max cost/call | Run total | p50 / p95 latency |"
     )
     w("|---|---|---|---|---|---|---|---|---|")
     for mk, s in stats.items():
@@ -423,6 +502,10 @@ def render(
         )
     w("")
 
+    if calibration:
+        w(factor_table(cases, results_dir, model_keys, prompt_version))
+        w(v14_gate(accs))
+        return "\n".join(out).rstrip("\n") + "\n"
     w(projection_options(stats, models, budget, spent, reserve, model_keys))
 
     w("## D-9 calibration rule\n")

@@ -1,7 +1,7 @@
-"""Name normalisation and the name-relation test used by SOP step 1 (PRD §5.5).
+"""Name normalisation and the name-relation test used by SOP step 1 (PRD §5.5, r5).
 
-Spelling and transliteration variants count as the same name; "surname plus first
-initial only" is a partial name. Variant knowledge is an explicit, closed table so the
+Spelling and transliteration variants, and the same name in a different order (surname
+first), count as the same name; "surname plus first initial only" is a partial name. Variant knowledge is an explicit, closed table so the
 labeler stays a pure, auditable function.
 """
 
@@ -11,7 +11,7 @@ import re
 import unicodedata
 from typing import Literal
 
-NameRelation = Literal["exact", "variant", "partial", "different"]
+NameRelation = Literal["exact", "variant", "reordered", "partial", "different"]
 
 # Each tuple is one equivalence class of spellings (already lower-case, ASCII).
 # Diacritics are stripped before lookup, so e.g. "Lúcia" == "Lucia" needs no entry.
@@ -96,16 +96,24 @@ def name_relation(customer_name: str, article_name: str) -> NameRelation:
         raise ValueError("empty name")
     if art == cust:
         return "exact"
-    if len(art) == len(cust) and all(
-        canonical(a) == canonical(c) for a, c in zip(art, cust, strict=True)
-    ):
+
+    def same(a: list[str], c: list[str]) -> bool:
+        return len(a) == len(c) and all(
+            canonical(x) == canonical(y) for x, y in zip(a, c, strict=True)
+        )
+
+    if same(art, cust):
         return "variant"
-    if (
-        len(art) == 2
-        and _INITIAL.match(art[0])
-        and art[0][0] == cust[0][0]
-        and canonical(art[1]) == canonical(cust[-1])
-        and len(cust) >= 2
-    ):
-        return "partial"
+    # r5: "the same name in a different order (surname first)" counts as the same name.
+    if len(cust) >= 2 and same(art, [cust[-1], *cust[:-1]]):
+        return "reordered"
+    # Partial: surname plus first initial only, in either order ("T. Wrenley", "Wrenley, T.").
+    if len(art) == 2 and len(cust) >= 2:
+        for initial, surname in ((art[0], art[1]), (art[1], art[0])):
+            if (
+                _INITIAL.match(initial)
+                and initial[0] == cust[0][0]
+                and canonical(surname) == canonical(cust[-1])
+            ):
+                return "partial"
     return "different"
