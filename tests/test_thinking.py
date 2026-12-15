@@ -34,12 +34,12 @@ def test_default_payloads_are_byte_identical_to_pre_probe_goldens(key, temperatu
 
 def test_committed_contestant_rows_still_resume_with_no_new_calls(tmp_path):
     """results/s2_calibration2 (prompt p3, thinking "default") resumes: 180 skipped, 0 calls."""
-    src = ROOT / "results/s2_calibration2"
+    src = ROOT / "archive/results/s2_calibration2"
     out = tmp_path / "res"
     shutil.copytree(src, out)
     cases = [
         json.loads(x)
-        for x in (ROOT / "data/cases/s2_calibration2_60.jsonl").read_text().splitlines()
+        for x in (ROOT / "archive/data/cases/s2_calibration2_60.jsonl").read_text().splitlines()
     ]
 
     class NoCalls:
@@ -120,7 +120,7 @@ def test_unsupported_thinking_values_are_refused(tmp_path, provider, value):
 
 
 def test_probe_config_loads_with_its_thinking_settings():
-    probe = load_models(ROOT / "config/models_probe.yaml")
+    probe = load_models(ROOT / "archive/config/models_probe.yaml")
     assert set(probe) == {"deepseek_flash_nothink", "gemini_flash_lite"}
     assert probe["deepseek_flash_nothink"].thinking == "disabled"
     assert probe["deepseek_flash_nothink"].model_id == "deepseek-flash"
@@ -166,7 +166,7 @@ def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp
     from bench.client.providers import FakeProvider
     from bench.gen.build import generate
 
-    loaded = load_models(ROOT / "config/models_probe.yaml")
+    loaded = load_models(ROOT / "archive/config/models_probe.yaml")
     # Keys with no measurement file anywhere (the probe keys themselves are measured now).
     probe = {
         "unmeasured_nothink": replace(loaded["deepseek_flash_nothink"], key="unmeasured_nothink"),
@@ -223,7 +223,7 @@ def test_preflight_prices_the_nothink_contestant_from_the_probe_measurements(tmp
     assert not any("worst case" in x for x in logs)
 
 
-def test_bench_run_defaults_to_the_four_r7_contestants():
+def test_bench_run_defaults_to_the_four_contestants():
     from bench import cli
 
     assert cli.DEFAULT_MODELS.split(",") == [

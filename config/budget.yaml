@@ -5,4 +5,4 @@ caps:
   deepseek: 5.00
 
 # The single cost ledger (PRD §5.2, D-11). Fake mode (BENCH_FAKE=1) uses .fake/ledger.jsonl.
-ledger_path: ledger/razer-wsl.jsonl
+ledger_path: ledger/ledger.jsonl

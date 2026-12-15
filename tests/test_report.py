@@ -25,7 +25,7 @@ def test_wilson_known_value():
         ({"a": 0.95, "b": 0.5}, "proceed"),
     ],
 )
-def test_d9_rule(accs, outcome):
+def test_calibration_rule_outcomes(accs, outcome):
     assert d9_outcome(accs)[0] == outcome
 
 
@@ -118,7 +118,7 @@ def test_other_runs_and_prompt_versions_are_excluded(tmp_path):
     assert "| m | `m-id` (v1) | 2 | 50.0%" in a and "| 0 | 2 |" in a  # 0 missing, 2 excluded
 
 
-def test_d9_with_a_missing_model_is_incomplete():
+def test_calibration_rule_with_a_missing_model_is_incomplete():
     assert d9_outcome({"x": math.nan, "a": 0.99, "b": 0.2})[0] == "incomplete"
 
 
@@ -160,7 +160,7 @@ def test_projection_options_known_answer(tmp_path):
     assert "| (c) Vertex Batch pricing for S-3; grader gemini_pro | $7.43 | $19.80 | $39.60 |" in a
 
 
-def test_v14_gate():
+def test_calibration_gate():
     from bench.analysis.s1_report import v14_gate
 
     assert "**PASS**" in v14_gate({"a": 0.95, "b": 0.50})

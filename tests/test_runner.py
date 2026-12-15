@@ -288,7 +288,9 @@ def test_preflight_prefers_hardened_measurements_and_logs_source(tmp_path, monke
         assert len(provider.calls) == 5
 
 
-def test_preflight_does_not_mix_partial_calibration_with_s1(tmp_path, monkeypatch):
+def test_preflight_does_not_mix_partial_calibration_with_first_run_measurements(
+    tmp_path, monkeypatch
+):
     import pytest
 
     from bench.config import load_models

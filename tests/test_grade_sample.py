@@ -17,7 +17,7 @@ from tests.test_grade import Spy, inputs, key
 D17 = ROOT / "config/grader.toml"
 
 
-def test_default_config_is_d17():
+def test_default_grader_config_grades_a_sample():
     assert load_grader_config(D17) == ("deepseek_flash", 50)
 
 

@@ -6,7 +6,6 @@ import re
 
 import pytest
 
-from bench.config import ROOT
 from bench.gen.build import generate
 from bench.run.prompt import (
     ALERT_FIELDS,
@@ -109,13 +108,3 @@ def test_prompt_is_identical_across_calls_and_contestants(cases_300):
 def test_system_prompt_contains_sop_verbatim(cases_300):
     system, _ = build_prompt(cases_300[0])
     assert sop_text() in system
-
-
-def test_sop_file_is_verbatim_from_prd():
-    prd = (ROOT / "docs" / "PRD.md").read_text(encoding="utf-8").splitlines()
-    start = next(
-        i for i, line in enumerate(prd) if line.startswith("1. **Identity, per article.**")
-    )
-    end = next(i for i, line in enumerate(prd) if line.startswith("4. **Note.**"))
-    expected = "\n".join(prd[start : end + 1])
-    assert (ROOT / "data" / "sop_v1.md").read_text(encoding="utf-8").rstrip("\n") == expected

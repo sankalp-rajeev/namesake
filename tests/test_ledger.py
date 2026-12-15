@@ -143,7 +143,7 @@ def test_crash_between_charge_and_hold_removal_does_not_double_bill(tmp_path):
     assert len(path.read_text().splitlines()) == 1
 
 
-def test_r5_limits():
+def test_configured_caps_and_output_limit():
     from bench.config import load_budget, load_models
 
     assert load_budget().caps == {"google": 55, "deepseek": 5}

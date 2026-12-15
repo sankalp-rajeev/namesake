@@ -63,7 +63,7 @@ models:
     # Same floating alias, served version and fingerprint recorded per row as for deepseek_flash.
     # Price: same per-token rates in both modes (peak, cache miss):
     #   https://api-docs.deepseek.com/quick_start/pricing, checked 2026-12-14.
-    # Probe record: config/models_probe.yaml and results/probe/ (56/60 on the V-14 cases).
+    # Probe record: archive/config/models_probe.yaml and archive/results/probe/ (56/60 on the V-14 cases).
     price_in: 0.30
     price_out: 1.20
     bucket: deepseek

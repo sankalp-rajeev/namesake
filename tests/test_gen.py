@@ -33,11 +33,14 @@ def test_different_seed_differs():
     assert _dump(b.case for b in generate(5, 1)) != _dump(b.case for b in generate(5, 2))
 
 
-def test_committed_s1_cases_are_a_frozen_historical_record():
+def test_archived_first_run_cases_are_a_frozen_record():
     """S-1's 30 cases were built by gen-0.1.0 (pre-r5) and are kept unchanged as evidence."""
     from bench.config import ROOT
 
-    rows = [json.loads(x) for x in (ROOT / "data/cases/s1_cases_30.jsonl").read_text().splitlines()]
+    rows = [
+        json.loads(x)
+        for x in (ROOT / "archive/data/cases/s1_cases_30.jsonl").read_text().splitlines()
+    ]
     assert len(rows) == 30
     assert {r["generator"]["generator_version"] for r in rows} == {"gen-0.1.0"}
 
@@ -250,7 +253,7 @@ def test_reordered_names_use_the_printed_surname(built):
                 assert d.surname == d.name.split()[0]
 
 
-def test_v2_no_generated_name_is_on_the_sdn_list(built):
+def test_no_generated_name_is_on_the_sdn_list(built):
     from bench.gen import sdn
 
     names = set()

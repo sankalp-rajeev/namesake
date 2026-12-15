@@ -8,11 +8,11 @@ from pathlib import Path
 from bench.config import ROOT, ModelSpec
 from bench.ledger import BudgetExceeded, Ledger, cost_usd, max_output_tokens
 
-S1_RESULTS = ROOT / "results/s1"
-S2_RESULTS = ROOT / "results/s2_calibration2"  # V-14 attempt 2: gen-0.3.0 cases, prompt p3
+S1_RESULTS = ROOT / "archive/results/s1"
+S2_RESULTS = ROOT / "archive/results/s2_calibration2"  # V-14 attempt 2: gen-0.3.0 cases, prompt p3
 # The cheaper-setup probe ran deepseek_flash_nothink (r7 D-16) on the same 60 cases at the same
 # prompt, so its rows are measurements of the same kind; a model is priced from its own file.
-PROBE_RESULTS = ROOT / "results/probe"
+PROBE_RESULTS = ROOT / "archive/results/probe"
 
 
 def mean_cost(spec: ModelSpec, rows: list[dict]) -> float:

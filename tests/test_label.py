@@ -47,7 +47,7 @@ def relevant(a: ArticleFacts, others: list[ArticleFacts] | None = None) -> bool:
 # ---------------------------------------------------------------- worked examples (V-1)
 
 
-def test_w1_escalate():
+def test_worked_example_1_escalate():
     t = label_case(
         REVIEW,
         Customer("Tomasz Wrenley", date(1974, 3, 11), "Polish", "Poland"),
@@ -60,7 +60,7 @@ def test_w1_escalate():
     assert t.key_evidence == ("E1",)
 
 
-def test_w2_clear_age_conflict():
+def test_worked_example_2_clear_age_conflict():
     t = label_case(
         REVIEW,
         Customer("Ana Lucia Ferreira", date(1988, 7, 20), "Brazilian", "Brazil"),
@@ -84,7 +84,7 @@ def test_w2_clear_age_conflict():
     assert t.key_evidence == ("E1",)
 
 
-def test_w3_clear_dropped_charges():
+def test_worked_example_3_clear_dropped_charges():
     customer = Customer("Viktor Halloran", date(1969, 1, 5), "Irish", "Ireland")
     e1 = ArticleFacts(
         evidence_id="E1",
@@ -382,7 +382,7 @@ def test_clear_key_evidence_names_the_clearing_article_only_when_it_clears():
 # ---------------------------------------------------------------- r5 branches (V-1, PRD §9.3)
 
 
-def test_r5_reordered_name_is_the_same_name():
+def test_reordered_name_is_the_same_name():
     assert name_relation("Tomasz Wrenley", "Wrenley Tomasz") == "reordered"
     assert name_relation("Ana Lucia Ferreira", "Ferreira Ana Lucia") == "reordered"
     assert name_relation("Aleksandr Volkonin", "Volkonin Alexander") == "reordered"  # + variant
@@ -390,24 +390,24 @@ def test_r5_reordered_name_is_the_same_name():
     assert ident(art(subject_name="WRENLEY, Tomasz")) == "MATCH"
 
 
-def test_r5_partial_name_in_either_order():
+def test_partial_name_in_either_order():
     assert name_relation("Tomasz Wrenley", "Wrenley, T.") == "partial"
     assert ident(art(subject_name="Wrenley T.")) == "INSUFFICIENT"
 
 
-def test_r5_dob_given_age_is_computed():
+def test_age_is_computed_from_a_stated_dob():
     # Born 1974-03-11, article 2024-05-02 gives DOB 1974-03-11 -> age 50 -> consistent.
     assert ident(art(age=None, dob=date(1974, 3, 11))) == "MATCH"
     # DOB 1976-06-01 -> age 47 at publication vs 50 -> NO_MATCH.
     assert ident(art(age=None, dob=date(1976, 6, 1))) == "NO_MATCH"
 
 
-def test_r5_birth_years_two_apart_is_no_match():
+def test_birth_years_two_apart_is_no_match():
     assert ident(art(age=None, birth_year=1972)) == "NO_MATCH"
     assert ident(art(age=None, birth_year=1976)) == "NO_MATCH"
 
 
-def test_r5_birth_years_one_apart_is_consistent_and_counts_as_stated():
+def test_birth_years_one_apart_is_consistent_and_counts_as_stated():
     assert ident(art(age=None, birth_year=1975)) == "MATCH"
     assert ident(art(age=None, birth_year=1974)) == "MATCH"
     # Birth year without a country is INSUFFICIENT, not MATCH.
@@ -415,7 +415,7 @@ def test_r5_birth_years_one_apart_is_consistent_and_counts_as_stated():
 
 
 @pytest.mark.parametrize("role", ["victim", "witness", "associate"])
-def test_r5_victim_witness_associate_are_not_relevant(role):
+def test_victim_witness_associate_are_not_relevant(role):
     a = art(role=role)
     assert not relevant(a)
     t = label_case(REVIEW, CUST, [a])
@@ -423,16 +423,16 @@ def test_r5_victim_witness_associate_are_not_relevant(role):
     assert t.key_evidence == ("E1",)
 
 
-def test_r5_lookalike_civil_fraud_claim_is_not_relevant():
+def test_lookalike_civil_fraud_claim_is_not_relevant():
     assert not relevant(art(event="lawsuit", offense="civil_fraud_claim"))
 
 
-def test_r5_lookalike_regulatory_action_for_another_breach_is_not_relevant():
+def test_lookalike_regulatory_action_for_another_breach_is_not_relevant():
     assert not relevant(art(event="regulatory_sanction", offense="consumer_protection"))
     assert relevant(art(event="regulatory_sanction", offense="fraud"))  # a real predicate
 
 
-def test_r5_partial_resolution_keeps_the_article_relevant():
+def test_partial_resolution_keeps_the_article_relevant():
     partial = art(
         evidence_id="E2",
         published_date=date(2025, 1, 1),
@@ -444,7 +444,7 @@ def test_r5_partial_resolution_keeps_the_article_relevant():
     assert t.decision == "ESCALATE" and t.key_evidence == ("E1",)
 
 
-def test_r5_full_resolution_after_a_partial_one_removes_relevance():
+def test_full_resolution_after_a_partial_one_removes_relevance():
     partial = art(
         evidence_id="E2",
         published_date=date(2025, 1, 1),
@@ -455,12 +455,12 @@ def test_r5_full_resolution_after_a_partial_one_removes_relevance():
     assert not relevant(art(), [partial, full])
 
 
-def test_r5_partial_flag_only_on_clearing_articles():
+def test_partial_flag_only_on_clearing_articles():
     with pytest.raises(ValueError):
         label_case(REVIEW, CUST, [art(resolves_all=False)])
 
 
-def test_r5_unknown_role_rejected():
+def test_unknown_role_rejected():
     with pytest.raises(ValueError):
         label_case(REVIEW, CUST, [art(role="bystander")])
 
@@ -475,7 +475,7 @@ def test_r5_unknown_role_rejected():
         (date(2021, 1, 29), True),  # 59 days inside
     ],
 )
-def test_r5_six_year_boundary_window(published, expected):
+def test_six_year_boundary_window(published, expected):
     assert relevant(art(published_date=published, age=None, dob=date(1974, 3, 11))) is expected
 
 

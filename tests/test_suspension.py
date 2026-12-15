@@ -164,5 +164,7 @@ def test_bench_grade_exits_non_zero_on_a_suspension(tmp_path, monkeypatch):
 def test_paid_grading_refuses_any_gemini_grader(tmp_path, monkeypatch, capsys):
     """D-17 / FM-11: no Gemini calls of any kind, checked before the ledger is opened."""
     monkeypatch.delenv("BENCH_FAKE", raising=False)
-    code = cli.main(["grade", "--paid", "--grader-config", str(ROOT / "config/grader_r7.toml")])
+    code = cli.main(
+        ["grade", "--paid", "--grader-config", str(ROOT / "tests/fixtures/grader_r7.toml")]
+    )
     assert code == 2 and "no Gemini calls" in capsys.readouterr().err

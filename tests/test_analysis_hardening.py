@@ -133,7 +133,7 @@ def test_missing_grades_with_complete_labels_is_not_validated_not_unreliable(tmp
     assert "The grader is not reliable" not in md
 
 
-def test_fm6_flags_a_contestant_where_the_grader_disagrees(tmp_path):
+def test_flags_a_contestant_where_the_grader_disagrees(tmp_path):
     build_world(tmp_path)
     r = _results(config(tmp_path))
     ga = r["grader_agreement"]
@@ -206,7 +206,7 @@ def test_bad_result_cost_makes_that_model_pending(tmp_path, value):
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True])
 def test_bad_ledger_cost_makes_spend_pending(tmp_path, value):
     def mutate(root):
-        _edit_jsonl(root / "ledger/razer-wsl.jsonl", lambda rows: rows[0].update(cost_usd=value))
+        _edit_jsonl(root / "ledger/ledger.jsonl", lambda rows: rows[0].update(cost_usd=value))
 
     r, _ = _world_with(tmp_path, mutate)
     assert r["spend"]["status"] == "pending"
@@ -248,8 +248,8 @@ def test_unreadable_file_is_invalid_not_a_crash(tmp_path):
 
 def test_directory_in_place_of_a_file(tmp_path):
     def mutate(root):
-        (root / "ledger/razer-wsl.jsonl").unlink()
-        (root / "ledger/razer-wsl.jsonl").mkdir()
+        (root / "ledger/ledger.jsonl").unlink()
+        (root / "ledger/ledger.jsonl").mkdir()
 
     r, _ = _world_with(tmp_path, mutate)
     assert r["inputs"]["ledger"]["detail"] == "not a regular file"
@@ -494,7 +494,7 @@ def test_truncated_responses_count_as_parse_failures(tmp_path):
     assert "of which truncated" in report.build(cfg)["results.md"].decode()
 
 
-def test_pre_r5_case_files_without_the_new_factors_are_accepted(tmp_path):
+def test_older_case_files_without_the_newer_factors_are_accepted(tmp_path):
     def rows(cases):
         return [make_result(c, "gemini_flash", 0, "ESCALATE") for c in cases]
 
@@ -522,7 +522,7 @@ def test_temperature_applied_is_reported_in_grade_checks(tmp_path):
     assert g["grade_checks"]["temperature_applied"] == {"0": 72}
 
 
-def test_fixture_rows_match_the_s1_response_schema():
+def test_fixture_rows_match_the_response_schema():
     from bench.schema import response_errors
 
     case = make_case(1, "ESCALATE", [("MATCH", True), ("INSUFFICIENT", False)])

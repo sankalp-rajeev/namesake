@@ -8,7 +8,7 @@ cases = "data/cases/cases_v1.jsonl"
 results_dir = "results"
 grades_dir = "grades"
 labels = "labels/notes_human_80.csv"  # FR-3 / V-8 (r7+): 80 owner labels, 20 per contestant
-ledger = "ledger/razer-wsl.jsonl"
+ledger = "ledger/ledger.jsonl"
 
 [models]
 contestants = ["gemini_flash", "gemini_pro", "deepseek_flash", "deepseek_flash_nothink"]  # r7 D-16

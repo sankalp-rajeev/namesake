@@ -171,7 +171,7 @@ def config(root: Path, **kw) -> ReportConfig:
         "results_dir": str(root / "results"),
         "grades_dir": str(root / "grades"),
         "labels": str(root / "labels/notes_human_60.csv"),
-        "ledger": str(root / "ledger/razer-wsl.jsonl"),
+        "ledger": str(root / "ledger/ledger.jsonl"),
         "out_dir": str(root / "report"),
         "contestants": CONTESTANTS,
         "grader": "gemini_pro",
@@ -261,5 +261,5 @@ def build_world(root: Path, *, n_cases: int = 60, runs: int = 5, seed: int = 7) 
     for gk, rows in grades.items():
         write_jsonl(root / f"grades/{gk}.jsonl", rows)
     write_labels(root / "labels/notes_human_60.csv", labelled)
-    write_jsonl(root / "ledger/razer-wsl.jsonl", ledger)
+    write_jsonl(root / "ledger/ledger.jsonl", ledger)
     return {"cases": cases}

@@ -47,3 +47,10 @@ tmp*/
 # S-6 build output (bench publish); rebuilt from committed files, never committed
 /publish/
 data/cache/
+
+# Local working notes for coding sessions (kept on disk, not published)
+AGENTS.md
+CLAUDE.md
+PROGRESS.md
+docs/PRD.md
+docs/HANDOFF.md

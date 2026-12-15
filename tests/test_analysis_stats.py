@@ -11,7 +11,7 @@ from tests.analysis_fixtures import make_case, make_result
 # ------------------------------------------------------------------ V-9 known answers
 
 
-def test_v9_cluster_bootstrap_matches_wilson_for_identical_runs():
+def test_cluster_bootstrap_matches_wilson_for_identical_runs():
     """60 cases, 45 correct, identical across 5 runs: bounds within 0.03 of Wilson."""
     n_cases, k, runs = 60, 45, 5
     hits = np.array([runs] * k + [0] * (n_cases - k))
@@ -23,7 +23,7 @@ def test_v9_cluster_bootstrap_matches_wilson_for_identical_runs():
     assert abs(e.hi - hi) <= 0.03, (e.hi, hi)
 
 
-def test_v9_paired_bootstrap_recovers_a_true_difference_of_010():
+def test_paired_bootstrap_recovers_a_true_difference_of_010():
     """Synthetic data with a true accuracy difference of 0.10: the CI contains 0.10."""
     rng = np.random.default_rng(123)
     n, runs = 300, 5
@@ -43,7 +43,7 @@ def test_v9_paired_bootstrap_recovers_a_true_difference_of_010():
     assert e.excludes_zero
 
 
-def test_v9_flip_rate_on_constructed_three_case_example():
+def test_flip_rate_on_constructed_three_case_example():
     """Three cases, 5 runs: one case flips (3 ESCALATE + 2 CLEAR), two are stable."""
     cases = [make_case(1, "ESCALATE"), make_case(2, "ESCALATE"), make_case(3, "CLEAR")]
     plan = {
@@ -57,7 +57,7 @@ def test_v9_flip_rate_on_constructed_three_case_example():
     assert e.est == pytest.approx(1 / 3)
 
 
-def test_v9_kappa_on_constructed_table():
+def test_kappa_on_constructed_table():
     """a=20 both PASS, b=5, c=10, d=25 both FAIL (n=60).
     po = 45/60 = 0.75; pe = (25*30 + 35*30)/60^2 = 0.5; kappa = (0.75-0.5)/(1-0.5) = 0.5."""
     assert stats.kappa_from_table(20, 5, 10, 25) == pytest.approx(0.5)

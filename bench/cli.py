@@ -180,7 +180,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if out_dir is None:
         print("--out-dir is required for paid runs", file=sys.stderr)
         return 2
-    if out_dir.resolve() == (ROOT / "results/s1").resolve():
+    if out_dir.resolve() == (ROOT / "archive/results/s1").resolve():
         print("Refusing to overwrite the S-1 measurements", file=sys.stderr)
         return 2
     cases = [
