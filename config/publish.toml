@@ -29,6 +29,7 @@ extra_numbers = [
   "662",  # S-2 paraphrase review (D-14): 662 of 750 label-changing rewrites passed the validator
   "750",  # S-2 paraphrase review (D-14): 750 red-team rewrites
   "43%",  # S-2 paraphrase review (D-14): the validator rejected 43% of honest rewrites
+  "$0.57",  # report $0.5729, rounded to cents (deepseek_flash_nothink cost per 1,000 alerts)
 ]
 
 [output]

@@ -335,7 +335,7 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 
 ### 2026-12-15 — S-5/S-6 final steps (write-up, D-17 disclosure, thinking comparison)
 - `docs/writeup.md` was copied from the owner's file (sha256 `3dcab490cda5ef6b…`, 906 words). Pre-approved `[writeup] extra_numbers` in `config/publish.toml`, each with a source comment: 60 (V-4), and 662, 750, 43% (S-2 paraphrase review, D-14).
-- **Write-up check:** one number still fails, **$0.57** (line 21: "DeepSeek without thinking $0.57"). The report prints $0.5729. It was not added, per the owner. CI's write-up check stays red until the owner decides.
+- **Write-up check:** $0.57 (line 21) approved by the owner as an extra number ("report $0.5729, rounded to cents"); every number now traces to the report or the reviewed allow-list.
 - **D-17 disclosure:** one factual paragraph, generated from `config/report.toml` `[disclosure]` plus the grade-file counts. It appears after the report's Summary and at the top of the card's Results section.
 - **Card limit corrected:** "Default settings" now names the deliberate exception, deepseek_flash_nothink (thinking off, D-16).
 - **FR-4:** the deepseek_flash − deepseek_flash_nothink row in report §3 is labelled "Thinking comparison (same model, thinking on vs off)".
