@@ -44,7 +44,7 @@ Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 1,235 rows:
 ## Blockers / owner actions
 - **V-13 ✅ (2026-12-14):** Cloud Billing Reports show a net cost of $0.00 after credits; $68.38 of the $70 credits remain; the earliest credit expires 2027-02-05.
 - **V-4 ✅ (2026-12-14):** owner hand-check, 60/60; cross-checked by two independent agent reviews (`labels/cases_handcheck_60.csv`).
-- **Ledger rule (owner, 2026-12-14):** no paid call from `~/projects/namesake` until `probe-cheap`'s 120 ledger rows are merged into main (see that branch's PROGRESS.md).
+- **Ledger rule (owner, 2026-12-14):** no paid call from `~/projects/namesake` until `probe-cheap`'s 120 ledger rows (1,236–1,355: Google $0.0392, DeepSeek $0.0358) are merged into main. The `probe-cheap` PR brings them, so the rule lifts when it merges.
 - **PR #9 (r6 PRD):** merged as ce40915; `s2-dataset` is rebased onto main and AGENTS.md cites r6 and the ROG. docs/HANDOFF.md still cites r5 and the Razer.
 - Paid S-3 requires S-2 merged (V-4 ✅, V-13 ✅), `probe-cheap` merged first (r7), and explicit owner approval.
 
@@ -279,4 +279,27 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 - **Tool fix:** `bench gen --handcheck` used to overwrite the CSV with a blank sheet, and on this run it erased the owner's answers. The answers were restored from the owner's copy before any commit.
   - `write_sheet` now never overwrites a sheet holding answers. With the same IDs and decisions it keeps the sheet; otherwise it refuses with `FilledSheetError`. Tested in `tests/test_handcheck.py`.
 - **Not changed:** `data/cases/s2_calibration_60.jsonl` and `s2_calibration2_60.jsonl` keep the old rationale wording as historical V-14 inputs. Models never see rationales (FM-2).
+
+### 2026-12-14 — Cheaper-setup probe (branch `probe-cheap`; not part of the benchmark)
+**Owner instructions:** probe two cheaper setups on the 60 V-14 attempt-2 cases (1 run, prompt p3) without changing the PRD, SOP, `config/models.yaml`, `config/report.toml` or the report. Use a worktree; ask before the paid call. Approved, with the Flash-Lite Vertex price confirmed by the owner.
+- **Code (fake-mode tests in `tests/test_thinking.py`):**
+  - A model entry may carry an optional `thinking` setting. DeepSeek accepts `enabled|disabled`, sent as the documented body field `thinking.type` through the SDK's `extra_body`. Vertex accepts `minimal|low|medium|high` as `thinking_config.thinking_level`. Result rows record the setting.
+  - Absent means unchanged behaviour: nothing is sent and rows record `default`. Golden request bodies and URLs for the 3 contestants, recorded from the code before the change (commit f69b6a7), are byte-identical after it. The 180 committed `results/s2_calibration2` rows resume with 0 calls.
+  - `bench run --preflight-worst-case-unmeasured` budgets a model with no token measurements at its worst case on every call. Without the flag, preflight still refuses it (S-3).
+- **Config:** `config/models_probe.yaml`:
+  - `deepseek_flash_nothink`: `deepseek-flash` alias, thinking disabled.
+  - `gemini_flash_lite`: `gemini-3.1-flash-lite`, global endpoint, provider-default thinking (MINIMAL), $0.25 / $1.50 (Vertex Standard, Global).
+  - 2.5 and 2.0 Flash-Lite return 404 in the project (retired); 3.5 Flash-Lite costs $0.30 / $2.50.
+- **Run ($0.0751):** `bench run --cases data/cases/s2_calibration2_60.jsonl --runs 1 --models deepseek_flash_nothink,gemini_flash_lite --models-config config/models_probe.yaml --out-dir results/probe --preflight-worst-case-unmeasured --paid`: 120 rows, 0 errors, 0 format failures, all `finish_reason` stop, wall 29 s. DeepSeek reported 0 reasoning tokens on every call.
+- **Result** (`results/probe/SUMMARY.md`, from `scripts/probe_summary.py`):
+
+  | Model | Correct / 60 | Cost |
+  |---|---|---|
+  | deepseek_flash_nothink | 56/60, 93.3% (Wilson 84.1–97.4%) | $0.0358, $0.60 per 1,000 alerts |
+  | gemini_flash_lite | 54/60, 90.0% (79.9–95.3%) | $0.0392, $0.65 per 1,000 alerts |
+  | deepseek_flash (thinking on) | 60/60 | $1.66 per 1,000 |
+  | gemini_flash | 60/60 | $11.76 per 1,000 |
+  | gemini_pro | 60/60 | $12.60 per 1,000 |
+
+  Both cheap setups fall inside V-14's 50–95% band on these cases. Every miss is listed in the summary.
 
