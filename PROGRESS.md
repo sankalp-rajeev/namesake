@@ -1,16 +1,16 @@
 # PROGRESS
 
-Spec: docs/PRD.md r6 (hash `038a70cc27fe`, approved 2026-12-14, [PR #9](https://github.com/sankalp-rajeev/namesake/pull/9); r5 was `eaa13b0c3f77`). Handoff: docs/HANDOFF.md.
+Spec: docs/PRD.md r7 (hash `4c23d08ffb35`, approved 2026-12-14, [PR #10](https://github.com/sankalp-rajeev/namesake/pull/10); r6 was `038a70cc27fe`, r5 `eaa13b0c3f77`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-2: hardened dataset** (branch `s2-dataset`, on main after PR #9 merged). gen-0.3.0 (the r6 D-9 adjustment) is built. V-14 attempt 2 **failed again (all 60/60)**, so per V-14 the build proceeded and the saturation is recorded. The 300-case dataset `data/cases/cases_v1.jsonl` is built with LLM prose (V-2, V-3 pass). **Waiting on the owner: the V-4 hand-check** (`labels/cases_handcheck_60.md` → `labels/cases_handcheck_60.csv`). S-3's paid run stays on hold until V-4 and V-13 pass; its preflight now prices from `results/s2_calibration2/`.
+**S-2: hardened dataset** (branch `s2-dataset`, rebased onto main after PR #10, PRD r7). The 300-case dataset `data/cases/cases_v1.jsonl` is built (V-2, V-3 pass). **V-4 passed (60/60)** and the truth rationale text is fixed. V-14 is recorded as saturated (attempt 2, all 60/60). **V-13 passed.** PR #8 is ready for review. S-3 is next; per r7 it merges `probe-cheap` first.
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
 |---|---|---|---|
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
-| S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged, V-13 pending (owner) | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ⏳ | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
-| S-2 | Built; V-4 hand-check with the owner | V-1 ✅ (r6), V-2 ✅, V-3 ✅, V-4 ⏳ (owner), V-14 ❌ twice → proceed and report saturation (r6 D-9) | [report/s2_calibration2.md](report/s2_calibration2.md), [report/s2_calibration.md](report/s2_calibration.md) (attempt 1); [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8); `BENCH_FAKE=1 pytest -q`: 417 passed |
+| S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ✅ (2026-12-14) | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
+| S-2 | Done; [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8) ready for review | V-1 ✅ (r6), V-2 ✅, V-3 ✅, V-4 ✅ (2026-12-14, owner hand-check 60/60), V-14 ❌ twice → proceed and report saturation (r6 D-9) | [report/s2_calibration2.md](report/s2_calibration2.md), [report/s2_calibration.md](report/s2_calibration.md) (attempt 1); [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8); `BENCH_FAKE=1 pytest -q`: 417 passed |
 | S-3 | Offline proof passed, paid run pending | V-6 (fake) | [PR #6](https://github.com/sankalp-rajeev/namesake/pull/6) |
 | S-4 | Merged as `ac3e81a`, tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
 | S-5 | [PR #5](https://github.com/sankalp-rajeev/namesake/pull/5) merged as `64a58d8` | V-9 ✅, V-10 ✅ | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
@@ -42,10 +42,11 @@ Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 1,235 rows:
 - **Local PYTHONPATH:** the ROG's shell sets `PYTHONPATH=/usr/lib/python3/dist-packages`, so keep the `env -u PYTHONPATH` prefix there too. The Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
-- **V-13:** in Cloud Billing → Credits for My Billing Account 1, check that the S-1 Gemini usage (project `namesake-bench-3011`, about $0.57 at list price, 2026-12-14 20:5x UTC) is drawn from the credits. Allow up to 24 h for billing lag. If it isn't, revisit D-4 before S-3. While there, compare the billed Gemini 4 Argon output tokens with the ledger: about 207/call, only about 20 of them reported as thinking.
-- **V-4 (owner):** read `labels/cases_handcheck_60.md` (60 stratified cases from `data/cases/cases_v1.jsonl`, truth hidden in a fold-out per case) and fill `agree` (y/n) and `comment` in `labels/cases_handcheck_60.csv`. Any disagreement → labeler fix, rebuild, recheck.
+- **V-13 ✅ (2026-12-14):** Cloud Billing Reports show a net cost of $0.00 after credits; $68.38 of the $70 credits remain; the earliest credit expires 2027-02-05.
+- **V-4 ✅ (2026-12-14):** owner hand-check, 60/60; cross-checked by two independent agent reviews (`labels/cases_handcheck_60.csv`).
+- **Ledger rule (owner, 2026-12-14):** no paid call from `~/projects/namesake` until `probe-cheap`'s 120 ledger rows are merged into main (see that branch's PROGRESS.md).
 - **PR #9 (r6 PRD):** merged as ce40915; `s2-dataset` is rebased onto main and AGENTS.md cites r6 and the ROG. docs/HANDOFF.md still cites r5 and the Razer.
-- Paid S-3 requires S-2 merged with V-4 (60/60), V-13 and explicit owner approval.
+- Paid S-3 requires S-2 merged (V-4 ✅, V-13 ✅), `probe-cheap` merged first (r7), and explicit owner approval.
 
 ## Log
 ### 2026-12-14 — S-0
@@ -257,4 +258,25 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 - **Hand-check (V-4 ⏳):** `bench gen --handcheck data/cases/cases_v1.jsonl` → `labels/cases_handcheck_60.csv` (case_id, decision_truth, agree, comment) and `labels/cases_handcheck_60.md`. 60 distinct cases, 27 ESCALATE, every level ≥ 4, 24 with a same-name stranger (8 dismissal traps). The view's SOP reminders now quote the r6 step 2 wording.
 - **Report inputs:** the ledger grew, so `bench report` was rerun and committed; `bench report --check` passes. `bench/run/preflight.py` now prices S-3 from `results/s2_calibration2/`.
 - **Machine notes:** `.env` on the ROG holds `DEEPSEEK_API_KEY`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` and `HF_TOKEN` (never printed). gcloud ADC works for project `namesake-bench-3011`. The repo-local git identity was set from the existing S-2 commits.
+
+### 2026-12-14 — S-2: V-4 and V-13 passed; truth rationale text fixed
+- **Rebase:** `s2-dataset` rebased onto main e7211ca (PR #10, PRD r7). Only docs changed upstream, so there were no conflicts. AGENTS.md now cites r7 (`4c23d08ffb35`).
+- **V-4 ✅ (2026-12-14):** owner hand-check, 60/60; cross-checked by two independent agent reviews.
+  - `labels/cases_handcheck_60.csv` is the owner's sheet (sha256 `c4cff89b0cf82e7a…`): 60 distinct cases, all `agree=y`, a comment on every row.
+  - Its case IDs and decisions equal the committed selection.
+- **V-13 ✅ (2026-12-14):** Cloud Billing Reports show a net cost of $0.00 after credits; $68.38 of the $70 credits remain; the earliest credit expires 2027-02-05.
+- **Truth rationale fix (text only; no paid call, prose from the committed cache):**
+  - Partial-resolution articles: all 50 named the charge that stays open as the resolved one ("charges_dropped for fraud"). They now say "charges_dropped of the money_laundering charge; the fraud charge stays open".
+  - Name wording: 13 MATCH articles in 12 cases said "name exact" for a spelling that differs from the customer's by diacritics (Joao/João). They now say "name variant".
+  - Labels are unchanged: identity, relevance, decisions and key evidence are as before.
+  - Regression tests in `tests/test_label.py`; both fail on the old wording.
+- **Rebuild:** `bench gen --n 300 --seed 20261214 --prose llm` (offline; 0 ledger rows added).
+  - Every case was compared with its `truth.rationale` removed: 0 of 300 differ in any other field, key order included.
+  - 61 cases changed rationale only.
+  - The hand-check sheet's 60 IDs and decisions are unchanged, and the stratified selector picks the same 60 in the same order.
+  - An audit against the generator's plan finds 0 wrong partial rationales (50 before) and 0 "name exact" on a differently spelled name (12 cases before).
+- **View:** `labels/cases_handcheck_60.md` was regenerated; only 13 rationale lines changed.
+- **Tool fix:** `bench gen --handcheck` used to overwrite the CSV with a blank sheet, and on this run it erased the owner's answers. The answers were restored from the owner's copy before any commit.
+  - `write_sheet` now never overwrites a sheet holding answers. With the same IDs and decisions it keeps the sheet; otherwise it refuses with `FilledSheetError`. Tested in `tests/test_handcheck.py`.
+- **Not changed:** `data/cases/s2_calibration_60.jsonl` and `s2_calibration2_60.jsonl` keep the old rationale wording as historical V-14 inputs. Models never see rationales (FM-2).
 

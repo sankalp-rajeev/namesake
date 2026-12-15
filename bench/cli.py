@@ -105,14 +105,24 @@ def cmd_handcheck(args: argparse.Namespace) -> int:
     cases = [json.loads(x) for x in src.read_text(encoding="utf-8").splitlines() if x.strip()]
     chosen = handcheck.select(cases, 60)
     labels = ROOT / "labels"
-    handcheck.write_sheet(chosen, labels / "cases_handcheck_60.csv")
+    try:
+        wrote = handcheck.write_sheet(chosen, labels / "cases_handcheck_60.csv")
+    except handcheck.FilledSheetError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     view = handcheck.render_view(chosen, src.relative_to(ROOT).as_posix())
     (labels / "cases_handcheck_60.md").write_text(view, encoding="utf-8", newline="\n")
     cov = handcheck.coverage(chosen)
     n_esc = sum(c["truth"]["decision"] == "ESCALATE" for c in chosen)
     print(
         f"hand-check: {len(chosen)} cases ({n_esc} ESCALATE); smallest level coverage "
-        f"{min(cov.values())}; wrote labels/cases_handcheck_60.csv and .md"
+        f"{min(cov.values())}; "
+        + (
+            "wrote labels/cases_handcheck_60.csv and .md"
+            if wrote
+            else "kept the filled labels/cases_handcheck_60.csv (same cases and decisions); "
+            "wrote .md"
+        )
     )
     return 0
 

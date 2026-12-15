@@ -60,13 +60,33 @@ def coverage(chosen: list[dict]) -> dict[tuple[str, str], int]:
     return {(k, v): have[(k, v)] for k, vs in FACTOR_LEVELS.items() for v in vs}
 
 
-def write_sheet(chosen: list[dict], path: Path) -> None:
+class FilledSheetError(ValueError):
+    """The sheet already holds the owner's answers and the selection no longer matches it."""
+
+
+def write_sheet(chosen: list[dict], path: Path) -> bool:
+    """Write a blank sheet. A sheet that already holds answers (any agree or comment) is never
+    overwritten: if its case IDs and decisions equal the selection it is kept as is (returns
+    False); otherwise FilledSheetError, so a changed truth is rechecked deliberately (V-4)."""
+    if path.exists():
+        with open(path, encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        if any((r.get("agree") or "").strip() or (r.get("comment") or "").strip() for r in rows):
+            have = [(r["case_id"], r["decision_truth"]) for r in rows]
+            want = [(c["case_id"], c["truth"]["decision"]) for c in chosen]
+            if have == want:
+                return False
+            raise FilledSheetError(
+                f"{path} holds the owner's answers but its case IDs or decisions differ from "
+                "the current selection; move it aside deliberately before regenerating"
+            )
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(["case_id", "decision_truth", "agree", "comment"])
         for c in chosen:
             w.writerow([c["case_id"], c["truth"]["decision"], "", ""])
+    return True
 
 
 def render_view(chosen: list[dict], source: str) -> str:

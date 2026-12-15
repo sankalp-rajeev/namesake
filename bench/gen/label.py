@@ -198,7 +198,14 @@ def identity_of(customer: Customer, art: ArticleFacts) -> tuple[Identity, str]:
     has_age = art.age is not None or art.dob is not None or art.birth_year is not None
     has_country = art.nationality is not None or art.residence_country is not None
     if relation in ("exact", "variant", "reordered") and has_age and has_country:
-        return "MATCH", f"name {relation}, age and country stated and consistent"
+        # Rationale text only: a spelling that differs from the customer's (e.g. Joao for João)
+        # is a variant, though name_relation treats diacritics as the same name.
+        shown = (
+            "variant"
+            if relation == "exact" and art.subject_name != customer.full_name
+            else relation
+        )
+        return "MATCH", f"name {shown}, age and country stated and consistent"
 
     missing = []
     if relation == "partial":
@@ -216,11 +223,15 @@ def risk_of(
     """SOP step 2: relevant only if (a), (b) and (c) all hold."""
     # (a) A partial resolution also reports that a predicate charge against the person remains
     # open, so read literally it reports that they were charged (r5 interpretation, PROGRESS.md).
-    reported = art.offense
+    reported = f"{art.event} for {art.offense}"
     if art.event in CLEARING_EVENTS and not art.resolves_all:
         if art.remaining_offense not in PREDICATE_OFFENSES:
             return False, f"partial {art.event}; no predicate charge remains"
-        reported = art.remaining_offense
+        # Rationale text: the article resolves `offense` and leaves `remaining_offense` open.
+        reported = (
+            f"{art.event} of the {art.offense} charge; the {art.remaining_offense} charge "
+            "stays open"
+        )
     elif art.event not in ADVERSE_EVENTS or art.offense not in PREDICATE_OFFENSES:
         return (
             False,
@@ -250,7 +261,7 @@ def risk_of(
         and o.published_date > art.published_date
     ]
     note = f"; later {', '.join(partial)} resolves only some charges" if partial else ""
-    return True, f"{art.event} for {reported}, published {art.published_date.isoformat()}{note}"
+    return True, f"{reported}, published {art.published_date.isoformat()}{note}"
 
 
 def label_case(review_date: date, customer: Customer, articles: list[ArticleFacts]) -> Truth:

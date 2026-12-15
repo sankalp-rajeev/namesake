@@ -539,3 +539,60 @@ def test_partial_acquittal_and_conflicting_multiple_identifiers_are_out_of_contr
         )
     with pytest.raises(ValueError):
         label_case(REVIEW, CUST, [art(age=50, dob=date(1974, 3, 11))])
+
+
+# ------------------------------------------------- rationale wording (V-4 follow-up, text only)
+
+
+def test_partial_resolution_rationale_names_the_resolved_and_the_open_charge():
+    cust = Customer("Tomasz Wrenley", date(1974, 3, 11), "Polish", "Poland")
+    arts = [
+        ArticleFacts(
+            "E1",
+            date(2024, 5, 2),
+            "Tomasz Wrenley",
+            "charge",
+            "money_laundering",
+            "M1",
+            age=50,
+            residence_country="Poland",
+        ),
+        ArticleFacts(
+            "E2",
+            date(2025, 5, 2),
+            "Tomasz Wrenley",
+            "charges_dropped",
+            "money_laundering",
+            "M1",
+            age=51,
+            residence_country="Poland",
+            resolves_all=False,
+            remaining_offense="fraud",
+        ),
+    ]
+    t = label_case(date(2026, 12, 1), cust, arts)
+    assert t.decision == "ESCALATE" and all(a.risk_relevant for a in t.articles)
+    e2 = t.articles[1].reason
+    assert "charges_dropped of the money_laundering charge; the fraud charge stays open" in e2
+    assert "for fraud" not in e2
+
+
+def test_rationale_calls_a_differently_spelled_name_a_variant():
+    cust = Customer("João Valcorte", date(1970, 12, 4), "Brazilian", "Brazil")
+
+    def reason(printed):
+        art = ArticleFacts(
+            "E1",
+            date(2024, 7, 2),
+            printed,
+            "charge",
+            "fraud",
+            "M1",
+            age=53,
+            nationality="Brazilian",
+        )
+        return label_case(date(2026, 7, 9), cust, [art]).articles[0]
+
+    plain, same = reason("Joao Valcorte"), reason("João Valcorte")
+    assert plain.identity == same.identity == "MATCH"  # labels unchanged
+    assert "name variant" in plain.reason and "name exact" in same.reason

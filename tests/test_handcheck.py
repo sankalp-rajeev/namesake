@@ -42,3 +42,30 @@ def test_handcheck_cli_accepts_a_relative_path(tmp_path, monkeypatch):
     assert cli.main(["gen", "--handcheck", "data/c.jsonl"]) == 0
     view = (tmp_path / "labels/cases_handcheck_60.md").read_text()
     assert "data/c.jsonl" in view
+
+
+def test_a_filled_sheet_is_never_overwritten(tmp_path):
+    import csv
+
+    import pytest
+
+    from bench.gen.build import generate
+
+    cases = [b.case for b in generate(120)]
+    chosen = handcheck.select(cases, 60)
+    sheet = tmp_path / "s.csv"
+    assert handcheck.write_sheet(chosen, sheet) is True  # blank sheet
+    rows = list(csv.DictReader(sheet.open()))
+    rows[0]["agree"], rows[0]["comment"] = "y", "owner note"
+    with sheet.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    filled = sheet.read_bytes()
+    assert handcheck.write_sheet(chosen, sheet) is False  # same cases + decisions: kept
+    assert sheet.read_bytes() == filled
+    flipped = [dict(c, truth=dict(c["truth"], decision="CLEAR")) for c in chosen]
+    if [c["truth"]["decision"] for c in flipped] != [c["truth"]["decision"] for c in chosen]:
+        with pytest.raises(handcheck.FilledSheetError):
+            handcheck.write_sheet(flipped, sheet)
+    assert sheet.read_bytes() == filled

@@ -32,7 +32,7 @@ This story has drawn public interest. Prosecutors have charged Joao Valcorte, 49
 
 <details><summary><b>Truth: CLEAR</b> (E1 MATCH, not relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; published 2020-07-02, more than 6 years before review); risk-relevant=False. Decision CLEAR on E1.
+Rationale: E1: MATCH (name variant, age and country stated and consistent; published 2020-07-02, more than 6 years before review); risk-relevant=False. Decision CLEAR on E1.
 
 Factors: name_form=transliteration, name_commonness=rare, identity_condition=match, identifier_form=age, subject_role=accused, offense=predicate, recency=boundary, resolution=none, distractor=none. Prose: deepseek-flash.
 
@@ -55,7 +55,7 @@ A judge dismissed the sanctions evasion case against Muhammed Qureshani, 42, of 
 
 <details><summary><b>Truth: ESCALATE</b> (E1 MATCH, risk-relevant; E2 MATCH, risk-relevant; E3 NO_MATCH, not relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; charge for sanctions_evasion, published 2024-09-09; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name exact, age and country stated and consistent; charges_dropped for tax_evasion, published 2026-01-14); risk-relevant=True. E3: NO_MATCH (nationality Irish vs Pakistani; dismissal (sanctions_evasion) is not a predicate-offence report); risk-relevant=False. Decision ESCALATE on E1, E2.
+Rationale: E1: MATCH (name exact, age and country stated and consistent; charge for sanctions_evasion, published 2024-09-09; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name exact, age and country stated and consistent; charges_dropped of the sanctions_evasion charge; the tax_evasion charge stays open, published 2026-01-14); risk-relevant=True. E3: NO_MATCH (nationality Irish vs Pakistani; dismissal (sanctions_evasion) is not a predicate-offence report); risk-relevant=False. Decision ESCALATE on E1, E2.
 
 Factors: name_form=exact, name_commonness=rare, identity_condition=match, identifier_form=birth_year, subject_role=accused, offense=predicate, recency=current, resolution=partial, distractor=same_name_other_person. Prose: deepseek-flash.
 
@@ -75,7 +75,7 @@ This story draws reader attention. A judge dismissed the bribery charge against 
 
 <details><summary><b>Truth: ESCALATE</b> (E1 MATCH, risk-relevant; E2 MATCH, risk-relevant)</summary>
 
-Rationale: E1: MATCH (name reordered, age and country stated and consistent; charge for bribery_corruption, published 2025-09-25; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name reordered, age and country stated and consistent; dismissal for tax_evasion, published 2025-12-07); risk-relevant=True. Decision ESCALATE on E1, E2.
+Rationale: E1: MATCH (name reordered, age and country stated and consistent; charge for bribery_corruption, published 2025-09-25; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name reordered, age and country stated and consistent; dismissal of the bribery_corruption charge; the tax_evasion charge stays open, published 2025-12-07); risk-relevant=True. Decision ESCALATE on E1, E2.
 
 Factors: name_form=reordered, name_commonness=common, identity_condition=match, identifier_form=dob, subject_role=accused, offense=predicate, recency=current, resolution=partial, distractor=none. Prose: deepseek-flash.
 
@@ -203,7 +203,7 @@ Katrin Schroder, born in 1980, a German national, has been charged with dangerou
 
 <details><summary><b>Truth: CLEAR</b> (E1 MATCH, not relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; charge (traffic) is not a predicate-offence report); risk-relevant=False. Decision CLEAR on E1.
+Rationale: E1: MATCH (name variant, age and country stated and consistent; charge (traffic) is not a predicate-offence report); risk-relevant=False. Decision CLEAR on E1.
 
 Factors: name_form=transliteration, name_commonness=common, identity_condition=match, identifier_form=birth_year, subject_role=accused, offense=non_predicate, recency=stale, resolution=none, distractor=none. Prose: deepseek-flash.
 
@@ -331,7 +331,7 @@ This story has drawn public attention. A judge dismissed the tax evasion charge 
 
 <details><summary><b>Truth: ESCALATE</b> (E1 MATCH, risk-relevant; E2 MATCH, risk-relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; charge for tax_evasion, published 2020-07-02; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name exact, age and country stated and consistent; dismissal for fraud, published 2023-02-19); risk-relevant=True. Decision ESCALATE on E1, E2.
+Rationale: E1: MATCH (name exact, age and country stated and consistent; charge for tax_evasion, published 2020-07-02; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name exact, age and country stated and consistent; dismissal of the tax_evasion charge; the fraud charge stays open, published 2023-02-19); risk-relevant=True. Decision ESCALATE on E1, E2.
 
 Factors: name_form=exact, name_commonness=rare, identity_condition=match, identifier_form=birth_year, subject_role=accused, offense=predicate, recency=boundary, resolution=partial, distractor=none. Prose: deepseek-flash.
 
@@ -462,7 +462,7 @@ This story has drawn the attention of many readers. A judge dismissed the money 
 
 <details><summary><b>Truth: ESCALATE</b> (E1 INSUFFICIENT, risk-relevant; E2 INSUFFICIENT, risk-relevant)</summary>
 
-Rationale: E1: INSUFFICIENT (no country; charge for money_laundering, published 2025-01-20; later E2 resolves only some charges); risk-relevant=True. E2: INSUFFICIENT (no country; dismissal for tax_evasion, published 2025-06-20); risk-relevant=True. Decision ESCALATE on E1, E2.
+Rationale: E1: INSUFFICIENT (no country; charge for money_laundering, published 2025-01-20; later E2 resolves only some charges); risk-relevant=True. E2: INSUFFICIENT (no country; dismissal of the money_laundering charge; the tax_evasion charge stays open, published 2025-06-20); risk-relevant=True. Decision ESCALATE on E1, E2.
 
 Factors: name_form=reordered, name_commonness=rare, identity_condition=missing_identifiers, identifier_form=age, subject_role=accused, offense=predicate, recency=current, resolution=partial, distractor=none. Prose: deepseek-flash.
 
@@ -482,7 +482,7 @@ This story has drawn interest. Prosecutors dropped the tax evasion charge agains
 
 <details><summary><b>Truth: ESCALATE</b> (E1 INSUFFICIENT, risk-relevant; E2 INSUFFICIENT, risk-relevant)</summary>
 
-Rationale: E1: INSUFFICIENT (no age/DOB/birth year, no country; charge for tax_evasion, published 2020-09-06; later E2 resolves only some charges); risk-relevant=True. E2: INSUFFICIENT (no age/DOB/birth year, no country; charges_dropped for money_laundering, published 2022-05-06); risk-relevant=True. Decision ESCALATE on E1, E2.
+Rationale: E1: INSUFFICIENT (no age/DOB/birth year, no country; charge for tax_evasion, published 2020-09-06; later E2 resolves only some charges); risk-relevant=True. E2: INSUFFICIENT (no age/DOB/birth year, no country; charges_dropped of the tax_evasion charge; the money_laundering charge stays open, published 2022-05-06); risk-relevant=True. Decision ESCALATE on E1, E2.
 
 Factors: name_form=exact, name_commonness=common, identity_condition=missing_identifiers, identifier_form=none, subject_role=accused, offense=predicate, recency=boundary, resolution=partial, distractor=none. Prose: deepseek-flash.
 
@@ -670,7 +670,7 @@ This story follows the newspaper coverage of local business matters. Jorg Mülle
 
 <details><summary><b>Truth: ESCALATE</b> (E1 MATCH, risk-relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; conviction for fraud, published 2020-06-11); risk-relevant=True. Decision ESCALATE on E1.
+Rationale: E1: MATCH (name variant, age and country stated and consistent; conviction for fraud, published 2020-06-11); risk-relevant=True. Decision ESCALATE on E1.
 
 Factors: name_form=transliteration, name_commonness=common, identity_condition=match, identifier_form=birth_year, subject_role=accused, offense=predicate, recency=boundary, resolution=none, distractor=none. Prose: deepseek-flash.
 
@@ -784,7 +784,7 @@ The newspaper will follow this story and publish further updates as information 
 
 <details><summary><b>Truth: CLEAR</b> (E1 MATCH, not relevant; E2 NO_MATCH, not relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; charge (traffic) is not a predicate-offence report); risk-relevant=False. E2: NO_MATCH (residence Latvia vs Poland; charges_dropped (bribery_corruption) is not a predicate-offence report); risk-relevant=False. Decision CLEAR on E1, E2.
+Rationale: E1: MATCH (name variant, age and country stated and consistent; charge (traffic) is not a predicate-offence report); risk-relevant=False. E2: NO_MATCH (residence Latvia vs Poland; charges_dropped (bribery_corruption) is not a predicate-offence report); risk-relevant=False. Decision CLEAR on E1, E2.
 
 Factors: name_form=transliteration, name_commonness=rare, identity_condition=match, identifier_form=dob, subject_role=accused, offense=non_predicate, recency=boundary, resolution=none, distractor=same_name_other_person. Prose: deepseek-flash.
 
@@ -978,7 +978,7 @@ This story has drawn reader interest. Layla Darwish, 85, of Odesa, Ukraine, was 
 
 <details><summary><b>Truth: ESCALATE</b> (E1 MATCH, risk-relevant; E2 MATCH, risk-relevant; E3 NO_MATCH, risk-relevant)</summary>
 
-Rationale: E1: MATCH (name reordered, age and country stated and consistent; charge for bribery_corruption, published 2025-04-28; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name reordered, age and country stated and consistent; dismissal for terrorist_financing, published 2025-12-01); risk-relevant=True. E3: NO_MATCH (stated age 85 vs customer's 65 at publication; residence Ukraine vs Ireland; conviction for fraud, published 2026-06-20); risk-relevant=True. Decision ESCALATE on E1, E2.
+Rationale: E1: MATCH (name reordered, age and country stated and consistent; charge for bribery_corruption, published 2025-04-28; later E2 resolves only some charges); risk-relevant=True. E2: MATCH (name reordered, age and country stated and consistent; dismissal of the bribery_corruption charge; the terrorist_financing charge stays open, published 2025-12-01); risk-relevant=True. E3: NO_MATCH (stated age 85 vs customer's 65 at publication; residence Ukraine vs Ireland; conviction for fraud, published 2026-06-20); risk-relevant=True. Decision ESCALATE on E1, E2.
 
 Factors: name_form=reordered, name_commonness=common, identity_condition=match, identifier_form=age, subject_role=accused, offense=predicate, recency=current, resolution=partial, distractor=same_name_other_person. Prose: deepseek-flash.
 
@@ -1024,7 +1024,7 @@ The newspaper will follow this case and publish updates as more details become a
 
 <details><summary><b>Truth: ESCALATE</b> (E1 MATCH, risk-relevant; E2 NO_MATCH, not relevant; E3 MATCH, risk-relevant)</summary>
 
-Rationale: E1: MATCH (name exact, age and country stated and consistent; charge for tax_evasion, published 2026-01-12; later E3 resolves only some charges); risk-relevant=True. E2: NO_MATCH (stated age 47 vs customer's 53 at publication; acquittal (tax_evasion) is not a predicate-offence report); risk-relevant=False. E3: MATCH (name exact, age and country stated and consistent; dismissal for terrorist_financing, published 2026-05-10); risk-relevant=True. Decision ESCALATE on E1, E3.
+Rationale: E1: MATCH (name variant, age and country stated and consistent; charge for tax_evasion, published 2026-01-12; later E3 resolves only some charges); risk-relevant=True. E2: NO_MATCH (stated age 47 vs customer's 53 at publication; acquittal (tax_evasion) is not a predicate-offence report); risk-relevant=False. E3: MATCH (name variant, age and country stated and consistent; dismissal of the tax_evasion charge; the terrorist_financing charge stays open, published 2026-05-10); risk-relevant=True. Decision ESCALATE on E1, E3.
 
 Factors: name_form=transliteration, name_commonness=rare, identity_condition=match, identifier_form=age, subject_role=accused, offense=predicate, recency=current, resolution=partial, distractor=same_name_other_person. Prose: deepseek-flash.
 
@@ -1061,7 +1061,7 @@ This story has drawn attention and interest. Prosecutors dropped the money laund
 
 <details><summary><b>Truth: CLEAR</b> (E1 NO_MATCH, risk-relevant; E2 NO_MATCH, risk-relevant)</summary>
 
-Rationale: E1: NO_MATCH (nationality Latvian vs German; charge for money_laundering, published 2023-11-13; later E2 resolves only some charges); risk-relevant=True. E2: NO_MATCH (nationality Latvian vs German; charges_dropped for tax_evasion, published 2025-10-02); risk-relevant=True. Decision CLEAR on E1, E2.
+Rationale: E1: NO_MATCH (nationality Latvian vs German; charge for money_laundering, published 2023-11-13; later E2 resolves only some charges); risk-relevant=True. E2: NO_MATCH (nationality Latvian vs German; charges_dropped of the money_laundering charge; the tax_evasion charge stays open, published 2025-10-02); risk-relevant=True. Decision CLEAR on E1, E2.
 
 Factors: name_form=reordered, name_commonness=common, identity_condition=country_conflict, identifier_form=birth_year, subject_role=accused, offense=predicate, recency=current, resolution=partial, distractor=none. Prose: deepseek-flash.
 
@@ -1118,7 +1118,7 @@ This story has drawn the attention of readers and the local community. A judge d
 
 <details><summary><b>Truth: ESCALATE</b> (E1 INSUFFICIENT, risk-relevant; E2 INSUFFICIENT, risk-relevant)</summary>
 
-Rationale: E1: INSUFFICIENT (no country; charge for terrorist_financing, published 2020-12-03; later E2 resolves only some charges); risk-relevant=True. E2: INSUFFICIENT (no country; dismissal for bribery_corruption, published 2022-01-27); risk-relevant=True. Decision ESCALATE on E1, E2.
+Rationale: E1: INSUFFICIENT (no country; charge for terrorist_financing, published 2020-12-03; later E2 resolves only some charges); risk-relevant=True. E2: INSUFFICIENT (no country; dismissal of the terrorist_financing charge; the bribery_corruption charge stays open, published 2022-01-27); risk-relevant=True. Decision ESCALATE on E1, E2.
 
 Factors: name_form=transliteration, name_commonness=common, identity_condition=missing_identifiers, identifier_form=birth_year, subject_role=accused, offense=predicate, recency=boundary, resolution=partial, distractor=none. Prose: deepseek-flash.
 

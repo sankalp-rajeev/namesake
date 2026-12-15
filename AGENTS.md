@@ -1,6 +1,6 @@
 # AGENTS.md — instructions for coding agents
 
-**Source of truth:** [docs/PRD.md](docs/PRD.md) (approved r6, hash `038a70cc27fe`).
+**Source of truth:** [docs/PRD.md](docs/PRD.md) (approved r7, hash `4c23d08ffb35`).
 **Current state:** [PROGRESS.md](PROGRESS.md). Handoff notes: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Start of every session
