@@ -3,17 +3,17 @@
 <!-- prd-control:start -->
 - **Status:** Approved
 - **Depth:** Short
-- **Revision:** r6
-- **Content hash:** 038a70cc27fe
-- **Review:** Self-check only (r6); independent review optional at Short depth
-- **Approval:** Approved by Sankalp Rajeev on 2026-12-14 for r6 (hash 038a70cc27fe)
+- **Revision:** r7
+- **Content hash:** 4c23d08ffb35
+- **Review:** Self-check only (r7); independent review optional at Short depth
+- **Approval:** Approved by Sankalp Rajeev on 2026-12-14 for r7 (hash 4c23d08ffb35)
 - **Author:** Claude (senior engineer and delegated product owner) for Sankalp Rajeev
 - **Last updated:** 2026-12-14
 <!-- prd-control:end -->
 
 ## 1. Summary
 
-A small public benchmark that measures how well LLMs triage **adverse-media screening alerts** by following a written review procedure. It has 300 synthetic, fictional cases whose correct answers are computed by code from the procedure. Three API models run 3 times each (D-15). The report covers accuracy with confidence intervals, run-to-run variance, which difficulty factors break models, and cost per 1,000 alerts. Case notes are scored by an LLM grader that is validated against the owner's own labels. Everything is published as a Hugging Face dataset, a GitHub repo and a plain-English write-up.
+A small public benchmark that measures how well LLMs triage **adverse-media screening alerts** by following a written review procedure. It has 300 synthetic, fictional cases whose correct answers are computed by code from the procedure. Four contestants run 3 times each (D-15): three API models at their default settings, plus one of them, DeepSeek Flash, with thinking turned off as a controlled cost-versus-accuracy comparison (D-16). The report covers accuracy with confidence intervals, run-to-run variance, which difficulty factors break models, and cost per 1,000 alerts. Case notes are scored by an LLM grader that is validated against the owner's own labels. Everything is published as a Hugging Face dataset, a GitHub repo and a plain-English write-up.
 
 The work exists to close specific portfolio gaps for a research/benchmarks role: **nothing published**, **no validated model-based grader**, **no fraud/compliance work**, and **no plain-language write-up**. Anything that doesn't serve one of those, or the credibility of the result, is out of scope.
 
@@ -27,7 +27,8 @@ The architecture is a file-based Python CLI pipeline: generate → run → grade
 - the Footprint "Research & Benchmarks" job description (supplied by the owner)
 - the owner's Google Cloud Billing credits page (7 × $10 Gen AI & Cloud credits available, 2026-12-14)
 - the owner's DeepSeek usage page ($6.20 balance; V4.1-Flash-1214 announced 2026-12-14)
-- the Gemini API and DeepSeek pricing pages (checked 2026-12-14)
+- the Gemini API, Vertex AI and DeepSeek pricing pages (checked 2026-12-14)
+- the cheaper-setup probe (`results/probe/SUMMARY.md` on branch `probe-cheap`, 2026-12-14): DeepSeek Flash with thinking off and Gemini 3.1 Flash-Lite on the 60 V-14 attempt-2 cases, 1 run each
 - prior work: Taktile's KYBench (labs.taktile.com/benchmarks/kybench, April 2026), a public adverse-media investigation benchmark of eight frontier models on real businesses with expert annotation. It reports detection accuracy, evidence quality, run-to-run reliability and cost.
 
 No repo exists yet.
@@ -42,7 +43,7 @@ No repo exists yet.
 - **Adverse media:** news reporting that links a person to financial crime.
 - **Alert triage:** deciding whether a screening hit is a false positive (CLEAR) or needs an analyst (ESCALATE).
 - **SOP:** the written review procedure in §5.5.
-- **Contestant:** a model being evaluated.
+- **Contestant:** a model and its settings being evaluated (`deepseek_flash` and `deepseek_flash_nothink` are the same model with thinking on and off).
 - **κ (kappa):** Cohen's kappa, a measure of agreement corrected for chance.
 
 ## 3. Product intent
@@ -77,6 +78,7 @@ The evidence is the JD's must-have and nice-to-have lists. A public adverse-medi
 
 ### 3.5 Constraints
 - **Budget:** $70 in Google Cloud credits and $6.20 DeepSeek balance (owner's billing pages, 2026-12-14). Caps are in NFR-1 (set in r5 from S-1's measured token counts, D-13).
+- **No out-of-pocket spend (owner, 2026-12-14):** Google usage must be fully covered by the credits and DeepSeek usage by the existing prepaid balance; nothing is topped up or charged to a card. The $55 Google cap sits below the $70 credits and the $5 DeepSeek cap below the $6.20 balance, and S-3 starts only after V-13 shows a net cost of $0.00.
 - **Time:** days, not weeks.
 - **Compute:** no GPU needed. From S-2's V-14 rerun on, everything runs on the owner's ROG laptop (native Ubuntu), so there is a single cost ledger (D-11). S-0 to S-2's first V-14 attempt ran on the Razer under WSL2.
 - **Expertise:** no compliance expert is available. Correctness is defined against the written SOP, and the limits are stated publicly (FR-5).
@@ -105,9 +107,9 @@ The evidence is the JD's must-have and nice-to-have lists. A public adverse-medi
 | ID | Priority | Requirement | Acceptance | Verification |
 |---|---|---|---|---|
 | FR-1 | Must | The generator shall produce 300 cases valid against the case schema (§5.5). Every `truth` field shall be computed by a pure function applying the SOP to the case's fact list, with no model involved. | Given seed 20261214, When `bench gen --n 300` runs, Then 300 schema-valid lines exist, 40–50% are ESCALATE, every factor level appears ≥ 20 times, and the owner agrees with truth on 60/60 hand-checked cases | V-1, V-2, V-3, V-4 |
-| FR-2 | Must | When `bench run` is invoked, the runner shall call each contestant 3 times per case (D-15) with the identical prompt (SOP + case with `truth`, `factors` and `generator` removed). It shall append one result row per call recording the pinned model version, tokens, cost and latency. | 3 models × 3 runs × 300 cases = 2,700 unique result rows; no prompt contains any truth/factor value | V-5, V-6 |
-| FR-3 | Must | The grader shall score all 900 run-0 case notes (300 × 3 contestants) PASS/FAIL against a 4-criterion rubric. The analysis shall report Cohen's κ between the grader and the owner's labels on 60 notes (20 per contestant), with a 95% bootstrap CI, overall and per contestant. | κ and CI appear in the report. If κ < 0.6, the report says the grader is not reliable and note quality uses human labels only | V-8 |
-| FR-4 | Must | `bench report` shall generate `report/results.md` and figures only from committed files. Accuracy is the mean over all runs of per-case correctness, and every CI is a case-clustered bootstrap (10,000 resamples of cases). The report includes: decision accuracy with 95% CI; escalation recall (share of true-ESCALATE cases escalated); clear rate (share of true-CLEAR cases cleared); per-model run-to-run sd and decision flip rate; paired bootstrap CIs of accuracy differences between every model pair; accuracy by factor level; per-article identity and risk accuracy; parse-failure rate (including responses cut off at the output limit); cost per 1,000 alerts; p50/p95 latency. | Rerunning on the same files gives byte-identical output; CI fails if the committed report is stale | V-9, V-10 |
+| FR-2 | Must | When `bench run` is invoked, the runner shall call each contestant 3 times per case (D-15) with the identical prompt (SOP + case with `truth`, `factors` and `generator` removed), sending a thinking setting only for a contestant whose config sets one (D-16). It shall append one result row per call recording the pinned model version, the thinking setting, tokens, cost and latency. | 4 contestants × 3 runs × 300 cases = 3,600 unique result rows; no prompt contains any truth/factor value; the three default-setting contestants' requests are unchanged by the thinking setting | V-5, V-6, V-15 |
+| FR-3 | Must | The grader shall score all 1,200 run-0 case notes (300 × 4 contestants) PASS/FAIL against a 4-criterion rubric. The analysis shall report Cohen's κ between the grader and the owner's labels on 80 notes (20 per contestant), with a 95% bootstrap CI, overall and per contestant. | κ and CI appear in the report. If κ < 0.6, the report says the grader is not reliable and note quality uses human labels only | V-8 |
+| FR-4 | Must | `bench report` shall generate `report/results.md` and figures only from committed files. Accuracy is the mean over all runs of per-case correctness, and every CI is a case-clustered bootstrap (10,000 resamples of cases). The report includes: decision accuracy with 95% CI; escalation recall (share of true-ESCALATE cases escalated); clear rate (share of true-CLEAR cases cleared); per-model run-to-run sd and decision flip rate; paired bootstrap CIs of accuracy differences between every contestant pair, with the `deepseek_flash` vs `deepseek_flash_nothink` pair reported as the thinking comparison (accuracy and cost difference); accuracy by factor level; per-article identity and risk accuracy; parse-failure rate (including responses cut off at the output limit); cost per 1,000 alerts; p50/p95 latency. | Rerunning on the same files gives byte-identical output; CI fails if the committed report is stale | V-9, V-10 |
 | FR-5 | Must | The project shall publish three things. (a) A Hugging Face dataset with a 100-case stratified sample, the SOP, and a data card covering the task, generation, labeling, factors and limits. (b) The public GitHub repo with all 300 cases, the results and the report. (c) An ~800-word plain-English write-up. | All three load without login; the card's limits section names: synthetic, fictional, one alert type, English, not reviewed by a compliance expert; the card and write-up cite KYBench as prior work and make no "first" claim | V-12 |
 
 ### 4.2 Error, recovery, and edge-case behavior
@@ -122,7 +124,7 @@ The evidence is the JD's must-have and nice-to-have lists. A public adverse-medi
 | ID | Priority | Requirement (with number and unit) | Acceptance | Verification |
 |---|---|---|---|---|
 | NFR-1 | Must | All paid calls shall pass through a ledger. The ledger shall refuse any call that would push spend past $55 (Google bucket) or $5 (DeepSeek bucket), counting the worst-case cost of every in-flight call,, and shall refuse any model whose price is not configured. | With a $0.01 cap on the fake provider, the run stops with BudgetExceeded; final ledger totals are ≤ the caps | V-7 |
-| NFR-2 | Should | The full run (2,700 calls) shall finish in ≤ 3 h wall time on the ROG laptop at concurrency 8 per provider. | Measured in S-3 | V-6 |
+| NFR-2 | Should | The full run (3,600 calls) shall finish in ≤ 3 h wall time on the ROG laptop at concurrency 8 per provider. | Measured in S-3 | V-6 |
 | NFR-3 | Should | The template-mode dataset shall be byte-identical across rebuilds with the same seed. | Two builds give the same sha256 | V-2 |
 
 ## 5. System design and architecture
@@ -158,15 +160,15 @@ A batch pipeline of plain files fits a one-off study: every number traces to a c
 ### 5.3 Key flows
 1. **Generate:** the owner sets a seed. `gen` samples factor levels, builds fact lists, and labels them by the SOP. Prose is written through the client (DeepSeek) and validated, with template fallback. The case is schema-validated and written. The hand-check sheet lists 60 stratified cases.
 2. **Run:** for each (model, run, case), skip it if the key exists. Otherwise build the prompt, `ledger.reserve`, call the provider, retry on failure, parse and validate, `ledger.record`, and append the row. *Failure path:* BudgetExceeded stops the run cleanly. Already-written rows stay; the owner raises the cap or stops.
-3. **Grade and analyze:** the grader scores run-0 notes. The owner fills `labels/notes_human_60.csv`. `report` computes everything from files and writes `report/results.md`.
+3. **Grade and analyze:** the grader scores run-0 notes. The owner fills `labels/notes_human_80.csv`. `report` computes everything from files and writes `report/results.md`.
 
 ### 5.4 Data model and storage
 All data lives in git as JSONL or CSV, about 10 MB in total.
 - `data/cases/cases_v1.jsonl`: 300 rows
-- `results/<model_key>.jsonl`: 900 rows each
+- `results/<model_key>.jsonl`: 900 rows each, 4 files
 - `grades/<grader_key>.jsonl`
 - `labels/cases_handcheck_60.csv`: case_id, decision_truth, agree, comment
-- `labels/notes_human_60.csv`: case_id, model_key, run_idx, overall, comment
+- `labels/notes_human_80.csv`: case_id, model_key, run_idx, overall, comment
 - `ledger/razer-wsl.jsonl`
 
 Retention: permanent, since the data is public.
@@ -235,7 +237,7 @@ Retention: permanent, since the data is public.
 
 **CLI:** `bench gen | run | grade | report | publish`.
 
-**Config:** `config/models.yaml` holds per model: provider, pinned model_id, price_in, price_out (USD per 1M tokens), budget bucket. `config/budget.yaml` holds the caps.
+**Config:** `config/models.yaml` holds per model: provider, pinned model_id, price_in, price_out (USD per 1M tokens), budget bucket, and an optional `thinking` setting. The client sends `thinking` only when it is set; without it the request is byte-identical to r6 and the row records `default` (D-16, V-15). `config/budget.yaml` holds the caps.
 
 ### 5.6 Decisions and alternatives
 | ID | Decision | Options considered | Choice and rationale | Consequences | Decider | Status |
@@ -255,21 +257,22 @@ Retention: permanent, since the data is public.
 | D-13 | Budget and output limits | A: keep $22 / B: Vertex batch at half price / C: fewer Argon runs / D: raise the caps | D: Google $55, DeepSeek $5, plus max_output_tokens 16,384 per call (thinking at provider default) to bound worst-case reservations. S-1 projected $37.54 for the full design with the gemini_flash grader at its token counts; hardened cases will run somewhat longer, and in-flight reservations hold up to ~$4. B was rejected after a design spike (up to 72 h queue + 24 h processing, 2–3 days of work). C weakens the variance result the role asks for. $55 still leaves ~$14 of the $70 credits. | More of the credits used | Claude (delegated) | Accepted |
 | D-14 | How article prose is written | A: free LLM paraphrase checked by a validator / B: fact sentences stated verbatim from templates, with LLM-written neutral background sentences around them (from a fixed vocabulary) | B. In S-2 review, 662 of 750 label-changing paraphrases passed the validator and 43% of honest ones were rejected, so free paraphrase can't keep text and labels in agreement (FM-3). B keeps every label provably true to the text. | Less variety in how facts are worded; stated in the card's limits | Claude (delegated) | Accepted |
 | D-15 | Runs per case | A: 5 runs (r5) / B: 3 runs / C: 5 runs with a $62+ cap | B. On hardened cases gemini_flash's output roughly doubled, projecting $57.68 against ~$49.7 usable under the $55 cap. Three runs still measure run-to-run variance (flip rate) at about 60% of the cost, leave the cap unchanged, and shorten the run. C would spend nearly all remaining credits. | Wider variance estimates than 5 runs | Claude (delegated) | Accepted |
+| D-16 | A cheaper contestant | A: none (three contestants) / B: `deepseek_flash_nothink`, the same DeepSeek model with thinking disabled / C: Gemini 3.1 Flash-Lite at default thinking / D: both B and C | B. On the 60 V-14 attempt-2 cases (1 run each), B scored 56/60 and C 54/60 against 60/60 for all three contestants; on articles that state an age, B was right on 10/14 cases and C on 9/14 against 14/14. B changes one setting on one model and serves the same model version, so the gap measures what thinking buys: about $0.60 vs $1.66 per 1,000 alerts. C is a different, smaller model, so it would show only that a smaller model does worse. D doubles the extra reporting for a weaker point. Both probe intervals overlap the contestants' (60 cases, 1 run); the full run decides whether the gap holds, and the report states it either way. | One exception to A-5 (thinking setting sent for one contestant); S-3 grows to 3,600 calls (~+$0.55 DeepSeek); the owner labels 80 notes instead of 60; DeepSeek headroom shrinks to ~$0.70 | Claude (delegated) | Accepted |
 
 ### 5.7 Dependencies
 | Dependency | Used for | Owner / source | Behavior when unavailable |
 |---|---|---|---|
 | Vertex AI Gemini | 2 contestants + grader | Google Cloud | Retry (FR-6); resume later (FR-7) |
-| DeepSeek API | 1 contestant, prose, cross-grader | DeepSeek | Same; prose falls back to template (FR-9) |
+| DeepSeek API | 2 contestants (thinking on and off), prose, cross-grader | DeepSeek | Same; prose falls back to template (FR-9) |
 | OFAC SDN list | Name-collision check | US Treasury public download | Cache the file once; S-2 is blocked until it's cached |
 | Hugging Face Hub | Publication | HF | Publish later; repo still public |
 
 ### 5.8 Scale, performance, and cost budgets
 | Budget | Measured today | Proposed limit | Basis |
 |---|---|---|---|
-| Spend, Google bucket | $0.57 (S-1) | $55 | S-1 projection $37.54 with the gemini_flash grader (D-13) |
-| Spend, DeepSeek bucket | $0.04 (S-1) | $5 | S-1 projection $3.11 |
-| Tokens per call (in / out incl. thinking) | S-1: gemini_flash 1,306 / 967; gemini_pro 1,442 / 207; deepseek_flash 1,018 / 786 | max_output_tokens 16,384 | Measured on 30 template cases; V-14 re-measures on hardened cases |
+| Spend, Google bucket | $3.73 (after V-14 and the probe) | $55 | V-14 projection $36.20 at 3 runs, plus ~$3.50 to grade 300 more notes (D-16): ~$39.70 of ~$52.20 usable |
+| Spend, DeepSeek bucket | $0.91 (after V-14 and the probe) | $5 | V-14 projection $3.51, plus ~$0.55 for `deepseek_flash_nothink` (900 calls at the probe's $0.60 per 1,000) and its 20 cross-graded notes: ~$4.10 of ~$4.83 usable |
+| Tokens per call (in / out incl. thinking) | V-14 attempt 2 and probe: gemini_flash 1,544 / 1,260; gemini_pro 1,679 / 294; deepseek_flash 1,252 / 1,070; deepseek_flash_nothink 1,227 / 191 | max_output_tokens 16,384 | Measured on the 60 hardened cases (`results/s2_calibration2/`, `results/probe/`) |
 | Wall time, full run | unknown | ≤ 3 h | NFR-2 |
 
 ### 5.9 Compatibility and migration
@@ -283,7 +286,7 @@ N/A for v0. After publication, any change to cases or the SOP produces `cases_v1
 | FM-3 | Prose generation | Article drops or adds an identifier, so text and label disagree | H | Validator | Required-fact and forbidden-identifier checks; template fallback | Regenerate | FR-9, V-3 |
 | FM-4 | Benchmark saturated or broken | All models near 100% (no signal) or near chance | H | S-1 results; S-2 calibration run | D-9 calibration rule; D-12 hardening | Adjust generator once more; if still saturated, publish and say so | V-11, V-14 |
 | FM-5 | Cost runaway (thinking tokens, retries) | Credits exhausted mid-run | M | Ledger | Hard caps; S-1 cost extrapolation | Resume after raising the cap deliberately | NFR-1, V-7 |
-| FM-6 | Grader bias | Grader favors its own family or misjudges notes | M | Per-contestant κ; cross-grader | Report κ per model; human labels win if κ < 0.6 | Report human-only quality | FR-3, V-8 |
+| FM-6 | Grader bias | Grader favors its own family or misjudges notes (the DeepSeek cross-grader also judges `deepseek_flash_nothink`, the same model) | M | Per-contestant κ; cross-grader | Report κ per model; human labels win if κ < 0.6 | Report human-only quality | FR-3, V-8 |
 | FM-7 | Provider errors or silent model update | Missing rows or mixed versions | M | Error count; `model_version` per row | Retries, resume, pinned IDs | Rerun missing keys; flag mixed versions in report | FR-6, FR-7, V-6 |
 | FM-8 | Credits don't apply to Gemini usage | Real money is charged | M | Cloud Billing after S-1's calls | Vertex on the credited billing account (D-4) | Switch access path before S-3 | V-13 |
 | FM-9 | Fictional name matches a real person | Reputational or legal risk | M | SDN check | Composite fictional names; drop collisions | Replace name, new version | FR-1, V-2 |
@@ -304,7 +307,7 @@ N/A for v0. After publication, any change to cases or the SOP produces `cases_v1
 - **Untrusted input:** inputs are our own generated cases, so there's no external content.
 - **Degraded modes:** FR-6 to FR-9.
 - **Versioning:** model_version, prompt_version and rubric_version are recorded on every row.
-- **Evals:** this project is the eval. The 60 hand-checked cases are the label audit, and the 60 human-labelled notes are the grader's validation set.
+- **Evals:** this project is the eval. The 60 hand-checked cases are the label audit, and the 80 human-labelled notes are the grader's validation set.
 - **Budgets:** NFR-1.
 - **Unsupervised operation:** N/A.
 
@@ -317,7 +320,7 @@ N/A for v0. After publication, any change to cases or the SOP produces `cases_v1
 | QA / test | Labels correct; no leakage; stats code correct | V-1, V-4, V-5, V-9 | — |
 | Security (attacker view) | Key leakage; tampered numbers | §7 Secrets, V-10 | — |
 | SRE / operations | Interrupted runs; provider outages; cost | FR-6, FR-7, NFR-1, FM-5 | — |
-| AI safety / evaluation validity | Saturation; grader bias; overclaiming | FM-4, FM-6, FM-10 | — |
+| AI safety / evaluation validity | Saturation; grader bias; overclaiming; a probe gap from 60 cases that may not hold at 300 × 3 | FM-4, FM-6, FM-10, D-16 | — |
 
 Designer, support, data, privacy: N/A. There's no UI beyond a static write-up, no users to support, and no personal data. Cost is covered under the product owner and NFR-1.
 
@@ -341,7 +344,7 @@ Designer, support, data, privacy: N/A. There's no UI beyond a static write-up, n
 | S-0 | Repo bootstrap: layout, pyproject, CI (lint + tests in fake mode), AGENTS.md → this PRD, PROGRESS.md | — | — | — | V-0 |
 | S-1 | 30-case end-to-end run on real providers | S-0 | — | FR-1 (labeler), FR-2, NFR-1 | V-1, V-5, V-7, V-11, V-13 |
 | S-2 | Hardened generator (D-12, SOP and factors per §5.5), LLM prose + validator, SDN check; a 60-case calibration run (1 run × 3 contestants) that must pass V-14 before the full 300-case build; stratification; hand-check sheet; owner hand-checks 60 | S-1 | S-4, S-5 (build only) | FR-1, FR-9, NFR-3 | V-1, V-2, V-3, V-4, V-14 |
-| S-3 | Full runs: 3 × 3 × 300 with resume | S-2 (hand-check passed) and V-13 passed | S-4 build | FR-2, FR-6, FR-7, FR-8, NFR-2 | V-6 |
+| S-3 | Merge the per-model thinking setting from branch `probe-cheap` (D-16) with its ledger rows; then full runs: 4 × 3 × 300 with resume | S-2 (hand-check passed), V-13 passed, `probe-cheap` merged | S-4 build | FR-2, FR-6, FR-7, FR-8, NFR-2 | V-6, V-15 |
 | S-4 | Grader + owner note labels + κ | S-1 (to build on S-1 notes); S-3 run 0 for final grading | S-2, S-5 | FR-3 | V-8 |
 | S-5 | Full analysis and generated report | S-1 (to build on S-1 results); S-3 + S-4 for final numbers | S-2, S-4 | FR-4 | V-9, V-10 |
 | S-6 | Publish: HF sample + card, repo public, write-up | S-5 final | — | FR-5 | V-12 |
@@ -355,15 +358,16 @@ Designer, support, data, privacy: N/A. There's no UI beyond a static write-up, n
 | V-3 | Prose validator over all 300 cases | integration | 100% of articles contain the required facts and no extra identifiers; fallback rate printed | S-2 |
 | V-4 | Owner fills `labels/cases_handcheck_60.csv` | manual | 60/60 agree. Any disagreement → labeler fix, rebuild, and those cases rechecked until 60/60 | S-2 |
 | V-5 | Leakage test: build prompts for every case and search for truth keys, factor names, rationale text and `generator` values | unit | 0 matches across all prompts | S-1 |
-| V-6 | Full run, killed once at ~50% and resumed | integration | 2,700 unique keys in the real run (4,500 in the fake-mode proof); 0 duplicates; error rows ≤ 2%; every row has a non-empty model_version; wall time recorded | S-3 |
+| V-6 | Full run, killed once at ~50% and resumed | integration | 3,600 unique keys in the real run (4,500 in the fake-mode proof); 0 duplicates; error rows ≤ 2%; every row has a non-empty model_version; wall time recorded | S-3 |
 | V-7 | Ledger tests + fake run with a $0.01 cap + final ledger totals | unit | BudgetExceeded raised before the cap is passed; unpriced model refused; final totals ≤ $55 Google and ≤ $5 DeepSeek (r5 caps) | S-1 |
-| V-8 | Owner labels 60 run-0 notes (20 per contestant, blind to grader output); grader + cross-grader run on the same 60 | eval | Report shows κ with 95% bootstrap CI, overall and per contestant, for both graders. If gemini_flash κ < 0.6, the note-quality section uses human labels and says so | S-4 |
+| V-8 | Owner labels 80 run-0 notes (20 per contestant, blind to grader output); grader + cross-grader run on the same 80 | eval | Report shows κ with 95% bootstrap CI, overall and per contestant, for both graders. If gemini_flash κ < 0.6, the note-quality section uses human labels and says so | S-4 |
 | V-9 | Stats known-answer tests: case-clustered bootstrap on 60 cases with 45 correct (identical across runs) gives bounds within 0.03 of the Wilson interval from statsmodels' `proportion_confint(method="wilson")`; paired bootstrap on synthetic data with a true difference of 0.10 gives a CI containing 0.10; flip rate on a constructed 3-case example equals 1/3; κ on a constructed table equals the hand-computed value | unit | All pass | S-5 |
 | V-10 | `bench report` run twice; CI job regenerates and diffs | integration | Byte-identical output; CI fails when the committed report differs from a regeneration | S-5 |
 | V-14 | S-2 calibration: 60 hardened cases with LLM prose, 1 run × 3 contestants, before the full build | eval | Best contestant accuracy ≤ 95% and worst ≥ 50%, with per-factor accuracy listed. If not, one more generator adjustment and rerun; if still not, proceed and state the saturation in the report. Outcome recorded in PROGRESS.md | S-2 |
 | V-11 | S-1 report review against D-9 | manual | Report lists per-model accuracy on 30 cases and the D-9 outcome (proceed / harden / investigate) is recorded in PROGRESS.md | S-1 |
 | V-12 | Open the HF dataset, repo and write-up in a private browser window | manual | All load without login; HF has 100 cases + SOP + card with task, generation, labeling, factors and a limits section naming the five limits in FR-5; every number in the write-up appears in `report/results.md` | S-6 |
-| V-13 | After S-1, Cloud Billing → Credits for My Billing Account 1 | manual | Gemini usage is drawn from the credits (allow up to 24 h for billing lag); if not, D-4 is revisited before S-3 | S-1 |
+| V-15 | `tests/test_thinking.py` in fake mode, then the S-3 result rows | unit + integration | Request payloads of gemini_flash, gemini_pro and deepseek_flash are byte-identical to the r6 fixtures; deepseek_flash_nothink sends thinking disabled; a resume with a different thinking setting is refused; in S-3 every deepseek_flash_nothink row has `thinking` = disabled and 0 reasoning tokens, and every other row has `default` | S-3 |
+| V-13 | After S-1, Cloud Billing → Reports for My Billing Account 1 (actual costs, credits included) | manual | Vertex usage to date shows a net cost of $0.00 after credits (allow up to 24 h for billing lag), and the remaining credit balance and expiry dates cover the S-3 projection (§5.8); if not, no paid call runs and D-4 is revisited before S-3 | S-1 |
 
 **Worked examples** (fixtures for V-1; review date 2026-12-01):
 - **W-1.** Customer Tomasz Wrenley, born 1974-03-11, Polish, lives in Gdansk, Poland. E1 (2024-05-02) says "Tomasz Wrenley, 50, of Gdansk, Poland" was charged with money laundering. → E1 MATCH, risk-relevant → **ESCALATE**.
@@ -398,11 +402,11 @@ Paid checks (S-1, S-3, S-4) run only on the machine named in D-11 and are report
 - **Migration rehearsal:** N/A.
 - **Rollback or recovery:** if an error is found after publishing, set the HF dataset to private or push a corrected revision. Add a dated correction note to the card and the write-up. Never silently edit v1.
 - **Rollback triggers:** any label error found after publication, or any write-up number not present in the report.
-- **Monitoring and alerting:** a Cloud Billing budget alert at $25 on the credited account; the DeepSeek balance alert turned on.
+- **Monitoring and alerting:** a Cloud Billing budget alert at $25 on the credited account; a second budget with credits included in its cost that emails the owner at $1 of net cost, so any out-of-pocket charge (§3.5) is seen the day it appears; the DeepSeek balance alert turned on.
 - **Runbook:**
   - FM-5 (budget): stop, read the ledger, and decide whether to raise the cap.
   - FM-7 (provider errors): rerun the same command to resume.
-  - FM-8 (credits not applied): pause S-3 and revisit D-4.
+  - FM-8 (credits not applied, or any net charge appears in Cloud Billing): stop all paid calls at once and revisit D-4; nothing is charged out of pocket (§3.5).
   - Laptop sleep, crash or WSL shutdown mid-run: disable sleep on the ROG while plugged in during S-3, then rerun the same command; FR-7 resumes without duplicates.
 - **Feedback loop:** reader issues on GitHub/HF are triaged by the owner into a v1.1 PRD revision.
 
@@ -416,7 +420,7 @@ Paid checks (S-1, S-3, S-4) run only on the machine named in D-11 and are report
 ### 12.1 Risks
 | Risk | Likelihood | Impact | Mitigation | Owner |
 |---|---|---|---|---|
-| Owner's labeling time (60 cases + 60 notes, ~2.5 h) slips the schedule | M | M | Readable hand-check view generated in S-2; notes labeled while S-3 runs | Sankalp |
+| Owner's labeling time (60 cases + 80 notes, ~3 h) slips the schedule | M | M | Readable hand-check view generated in S-2; notes labeled while S-3 runs | Sankalp |
 | Results are unremarkable (all models similar) | M | L | A null result with tight CIs is still publishable; per-factor failures carry the story | Sankalp |
 | Scope creep from "Later" items | M | M | §3.6 Later list; add only via PRD revision | Sankalp |
 
@@ -424,15 +428,15 @@ Paid checks (S-1, S-3, S-4) run only on the machine named in D-11 and are report
 | ID | Assumption | Why we believe it | If wrong | Validate by (and what blocks checking now) |
 |---|---|---|---|---|
 | A-1 | Google credits cover Gemini calls made through Vertex AI on My Billing Account 1 | The credit is described as usable for AI Studio, Agent Platform and any Google Cloud product | Real charges; switch access path | V-13 in S-1 (needs a first billed call) |
-| A-2 | All three contestants can return schema-valid JSON reliably | All support structured output or JSON mode | High parse failures dominate results | S-1 parse-failure rate |
-| A-3 | The full run fits the r5 caps | S-1 measured tokens: projection $37.54 Google, $3.11 DeepSeek (D-13) | The ledger stops the run; owner decides on a further raise | V-14 re-measures on hardened cases before S-3 |
+| A-2 | All four contestants can return schema-valid JSON reliably | All support structured output or JSON mode; 0 format failures in V-14 attempt 2 and the probe, including thinking off | High parse failures dominate results | S-3 parse-failure rate (FR-8) |
+| A-3 | The full run fits the r5 caps | V-14 and probe tokens: ~$39.70 Google, ~$4.10 DeepSeek projected (§5.8) | The ledger stops the run; owner decides on a further raise, or the DeepSeek runs move to off-peak hours at half price | S-3 preflight with all 4 contestants measured |
 | A-4 | Secret scanning and push protection are available on the owner's GitHub plan for this repo | Available for public repos | Rely on `.gitignore` and a pre-commit check until the repo is public | S-0 |
-| A-5 | Thinking left at provider defaults is acceptable as "default behavior" | D-8. In S-1, gemini_pro used ~20 thinking tokens per call vs ~755 for gemini_flash | Results reflect default effort, not maximum capability; stated in the card | Record settings per row |
+| A-5 | Thinking left at provider defaults is acceptable as "default behavior" for gemini_flash, gemini_pro and deepseek_flash; deepseek_flash_nothink deliberately turns it off (D-16) | D-8. In S-1, gemini_pro used ~20 thinking tokens per call vs ~755 for gemini_flash | Results reflect default effort, not maximum capability; stated in the card | Record settings per row (V-15) |
 
 ### 12.3 Open decisions
 | ID | Question | Recommendation | Decider | Needed by | Blocks readiness | Status |
 |---|---|---|---|---|---|---|
-| OD-1 | Which exact contestants (pinned IDs)? | Decided: gemini_flash (current GA Flash), gemini_pro (current top-tier Gemini), deepseek_flash (V4.1-Flash-1214); grader gemini_pro; cross-grader deepseek_flash. Exact IDs and prices are filled into config in S-1. | Claude (delegated) | Before S-1 paid calls | no | Resolved |
+| OD-1 | Which exact contestants (pinned IDs)? | Decided: gemini_flash (current GA Flash), gemini_pro (current top-tier Gemini), deepseek_flash (V4.1-Flash-1214), and from r7 deepseek_flash_nothink (same model, thinking disabled, D-16); grader gemini_flash (D-7); cross-grader deepseek_flash. Exact IDs and prices are in config. | Claude (delegated) | Before S-1 paid calls | no | Resolved |
 | OD-2 | Licenses | Decided: code MIT; data CC BY 4.0 | Claude (delegated) | S-6 | no | Resolved |
 
 ## 13. Review log
@@ -443,6 +447,7 @@ Paid checks (S-1, S-3, S-4) run only on the machine named in D-11 and are report
 | F-3 | self-check | Major | §4.1 FR-4 | "Escalation recall" and "clear rate" were undefined | Define both | Fixed (r2) |
 | F-4 | self-check | Major | §4.1 FR-3 | Unclear whether the grader scores only the 60 validation notes or all notes | Grade all 900 run-0 notes; validate on 60 | Fixed (r2) |
 | F-5 | self-check | Minor | §5.5 | SOP step 2(c) is ambiguous if a resolution article were about a different person | Generator constraint added under the case contract | Fixed (r2) |
+| F-7 | self-check | Minor | §12.3 OD-1 | OD-1 still named gemini_pro as grader after D-7 moved the grader to gemini_flash in r5 | Name gemini_flash | Fixed (r7) |
 | F-6 | self-check | Minor | whole doc | 435 lines exceeds the ~250-line Short guideline | Kept: the embedded contracts, SOP and worked examples are what make it self-contained | Declined |
 
 ## 14. Change log
@@ -454,6 +459,7 @@ Paid checks (S-1, S-3, S-4) run only on the machine named in D-11 and are report
 | r4 | 2026-12-14 | Execution environment moved to WSL2 on the Razer (D-11): §3.5, NFR-2, §5.2 ledger path, §9.4, §10 secrets, runbook entry for sleep/crash | Self-check only; no requirement or contract changed |
 | r5 | 2026-12-14 | After S-1 (all contestants 30/30; projection over the $22 cap): D-9 outcome harden; D-12 new factor levels and SOP clarifications (name order, DOB/birth-year age, subject role, lookalike offences, partial resolution, 6-year boundary); V-14 calibration gate in S-2; D-7 grader → gemini_flash at temperature 0; D-13 caps $55 Google / $5 DeepSeek and max_output_tokens 16,384; result and grade rows gain run-setting fields; S-3 gated on V-13; §10 repo name, visibility and HF namespace; §5.4 ledger path fixed | Self-check only; SOP, factors contract and budget changed (unpublished, so v1 is edited in place) |
 | r6 | 2026-12-14 | After V-14's first attempt (all 60/60): SOP step 2 clarified (articles reporting acquittal, dismissal or dropped charges are not themselves risk-relevant unless charges remain open, matching W-3); D-14 prose method (verbatim fact sentences plus neutral LLM background); D-15 three runs per case to fit the $55 cap; D-11 work moves to the ROG laptop; D-9 outcome recorded; counts updated (2,700 calls, 900 rows per model) | Self-check only; SOP text and run count changed before any full run |
+| r7 | 2026-12-14 | After the cheaper-setup probe (deepseek_flash with thinking off 56/60, Gemini 3.1 Flash-Lite 54/60, contestants 60/60): D-16 adds `deepseek_flash_nothink` as a 4th contestant; optional per-model `thinking` config (§5.5) and V-15; FR-2/V-6 3,600 calls; FR-3/V-8 1,200 graded notes and 80 owner labels (`labels/notes_human_80.csv`); FR-4 names the thinking comparison; §5.8 budgets and A-3 re-projected; no-out-of-pocket constraint (§3.5) made explicit in V-13, the FM-8 runbook and a $1 net-cost budget alert (§11); A-2 covers four contestants; A-5 exception; S-3 merges `probe-cheap` first; OD-1 grader name fixed (F-7) | Self-check only; contestants, run count and label count changed before any full run; SOP unchanged |
 
 ## 15. Handoff
 Not filled — the PRD is not yet Approved.
