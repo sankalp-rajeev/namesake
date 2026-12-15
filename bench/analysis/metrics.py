@@ -662,6 +662,21 @@ def compute(inp: Inputs, cfg: ReportConfig) -> dict:
             "grader": cfg.grader,
             "cross_grader": cfg.cross_grader,
             **({"cross_grader_partial": True} if cfg.cross_grader_partial else {}),
+            **(
+                {"thinking_comparison": list(cfg.thinking_comparison)}
+                if cfg.thinking_comparison
+                else {}
+            ),
+            **(
+                {
+                    "grading_suspension": {
+                        "date": cfg.suspension[0],
+                        "project": cfg.suspension[1],
+                    }
+                }
+                if cfg.suspension
+                else {}
+            ),
             "bootstrap": {
                 "resamples": stats.RESAMPLES,
                 "seed": stats.SEED,

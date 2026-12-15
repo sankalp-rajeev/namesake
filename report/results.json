@@ -11,6 +11,14 @@
     "grader": "deepseek_flash",
     "cross_grader": "gemini_flash",
     "cross_grader_partial": true,
+    "thinking_comparison": [
+      "deepseek_flash",
+      "deepseek_flash_nothink"
+    ],
+    "grading_suspension": {
+      "date": "2026-12-14",
+      "project": "namesake-bench-3011"
+    },
     "bootstrap": {
       "resamples": 10000,
       "seed": 20261214,

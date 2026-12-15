@@ -18,6 +18,13 @@ grader = "deepseek_flash"
 # partial secondary result (its kappa is on the labelled notes it graded).
 cross_grader = "gemini_flash"
 cross_grader_partial = true
+# FR-4 (r7 D-16): the same model with thinking on vs off, labelled "Thinking comparison".
+thinking_comparison = ["deepseek_flash", "deepseek_flash_nothink"]
+
+[disclosure]
+# r8 D-17: shown in the report and the Hugging Face data card. Counts come from the grade files.
+grading_suspended_on = "2026-12-14"
+grading_suspended_project = "namesake-bench-3011"
 
 [design]
 runs = 3  # FR-2 (r6 D-15)

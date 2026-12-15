@@ -45,6 +45,8 @@ Headline numbers per model; details and definitions in the sections below.
 | deepseek_flash | 3 | 300 / 300 | 96.9% (95.0–98.4%) | 94.1% (90.4–97.3%) | 3.0% (1.3–5.0%) | 0.0% | $1.57 | 4.5 s |
 | deepseek_flash_nothink | 3 | 300 / 300 | 91.4% (89.0–93.7%) | 93.8% (91.2–96.2%) | 11.3% (8.0–15.0%) | 1.3% | $0.5729 | 1.3 s |
 
+**Grading disclosure (D-17).** On 2026-12-14 Google suspended the Google Cloud project used for the Gemini calls (namesake-bench-3011) during note grading, after every contestant run had finished; an appeal has been filed. deepseek_flash became the grader of record, on a stratified sample of 400 run-0 notes that contains the 80 human-labelled notes. The 775 grades gemini_flash made before the suspension are shown as a partial, secondary result. No Gemini calls were made after the suspension.
+
 ## 1. Decision accuracy
 
 Accuracy is the mean over cases of the share of a case's runs that reached the correct decision. Escalation recall is the same over true-ESCALATE cases (share escalated); clear rate is the same over true-CLEAR cases (share cleared).
@@ -80,7 +82,7 @@ Difference = accuracy of the first model minus the second, over the cases both h
 | gemini_flash − deepseek_flash_nothink | 300 | +8.2 pp (+6.0 to +10.7) | yes |
 | gemini_pro − deepseek_flash | 300 | +2.3 pp (+0.8 to +4.1) | yes |
 | gemini_pro − deepseek_flash_nothink | 300 | +7.8 pp (+5.4 to +10.3) | yes |
-| deepseek_flash − deepseek_flash_nothink | 300 | +5.4 pp (+2.8 to +8.2) | yes |
+| **Thinking comparison** (same model, thinking on vs off): deepseek_flash − deepseek_flash_nothink | 300 | +5.4 pp (+2.8 to +8.2) | yes |
 
 ![Forest plot of paired accuracy differences with 95% CIs and a dashed zero line. gemini_flash minus gemini_pro +0.4 pp (+0.0 to +1.0); gemini_flash minus deepseek_flash +2.8 pp (+1.3 to +4.4); gemini_flash minus deepseek_flash_nothink +8.2 pp (+6.0 to +10.7); gemini_pro minus deepseek_flash +2.3 pp (+0.8 to +4.1); gemini_pro minus deepseek_flash_nothink +7.8 pp (+5.4 to +10.3); deepseek_flash minus deepseek_flash_nothink +5.4 pp (+2.8 to +8.2).](figures/pairwise.png)
 
