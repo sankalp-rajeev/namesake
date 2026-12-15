@@ -313,6 +313,25 @@ def test_missing_note_counts_as_fail_in_grader_note_quality(tmp_path):
     assert nq["pass_rate"]["est"] == pytest.approx(9 / 20)
 
 
+def test_missing_note_outside_the_graded_sample_is_ungraded_not_fail(tmp_path):
+    """r8 D-17 grades a sample: an unparsed run-0 note the grader never had in scope must not
+    be counted as a FAIL (it would bias the PASS rate down)."""
+    cfg = _kappa_world(tmp_path, grader_agrees=True)
+    path = tmp_path / "results/gemini_flash.jsonl"
+    rows = [json.loads(x) for x in path.read_text().splitlines()]
+    case = make_case(2, "ESCALATE")
+    rows[1] = make_result(case, "gemini_flash", 0, None, parse_error="bad json")
+    write_jsonl(path, rows)
+    gpath = tmp_path / "grades/gemini_pro.jsonl"
+    grades = [json.loads(x) for x in gpath.read_text().splitlines()]
+    write_jsonl(
+        gpath,
+        [g for g in grades if (g["case_id"], g["model_key"]) != ("FCB-0002", "gemini_flash")],
+    )
+    nq = _results(cfg)["note_quality"]["models"]["gemini_flash"]
+    assert nq["notes_missing"] == 0 and nq["ungraded"] >= 1
+
+
 # ------------------------------------------------------------------ V-10
 
 

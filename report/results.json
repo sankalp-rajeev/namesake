@@ -93,10 +93,10 @@
     },
     "labels": {
       "path": "labels/notes_human_80.csv",
-      "status": "missing",
-      "detail": "file not found",
-      "sha256": null,
-      "records": 0,
+      "status": "ok",
+      "detail": "",
+      "sha256": "50427f0990e67a1419aceb006204e604c12184735000f6c613776f0965ffd618",
+      "records": 80,
       "skipped": 0
     },
     "ledger": {
@@ -1719,12 +1719,310 @@
     }
   },
   "grader_agreement": {
-    "status": "pending",
-    "reason": "human labels labels/notes_human_80.csv: missing (file not found)"
+    "status": "ok",
+    "labelled_notes": 80,
+    "unlabelled_rows": 0,
+    "labelled_per_contestant": {
+      "gemini_flash": 20,
+      "gemini_pro": 20,
+      "deepseek_flash": 20,
+      "deepseek_flash_nothink": 20
+    },
+    "labels_expected_per_contestant": 20,
+    "labels_complete": true,
+    "labels_detail": "",
+    "rubric_version": "r1",
+    "threshold": 0.6,
+    "graders": {
+      "deepseek_flash": {
+        "status": "ok",
+        "pairs": 80,
+        "labels_without_grade": 0,
+        "labels_with_grader_error": 0,
+        "table": {
+          "both_pass": 73,
+          "grader_pass_human_fail": 1,
+          "grader_fail_human_pass": 1,
+          "both_fail": 5
+        },
+        "raw_agreement": 0.975,
+        "kappa": {
+          "est": 0.81982,
+          "lo": 0.472927,
+          "hi": 1.0,
+          "n": 74,
+          "undefined_resamples": 4
+        },
+        "kappa_per_contestant": {
+          "gemini_flash": {
+            "est": null,
+            "lo": null,
+            "hi": null,
+            "n": 20,
+            "undefined_resamples": 10000
+          },
+          "gemini_pro": {
+            "est": 0.772727,
+            "lo": 0.0,
+            "hi": 1.0,
+            "n": 20,
+            "undefined_resamples": 407
+          },
+          "deepseek_flash": {
+            "est": null,
+            "lo": null,
+            "hi": null,
+            "n": 20,
+            "undefined_resamples": 10000
+          },
+          "deepseek_flash_nothink": {
+            "est": 0.827586,
+            "lo": 0.0,
+            "hi": 1.0,
+            "n": 20,
+            "undefined_resamples": 146
+          }
+        },
+        "grade_checks": {
+          "rows": 400,
+          "rows_other_rubric_version": 0,
+          "duplicate_keys": 0,
+          "error_rows": 1,
+          "rubric_versions": {
+            "r1": 400
+          },
+          "grader_versions": {
+            "deepseek-flash": 399
+          },
+          "temperature_applied": {
+            "ignored": 400
+          }
+        }
+      },
+      "gemini_flash": {
+        "status": "ok",
+        "pairs": 55,
+        "labels_without_grade": 25,
+        "labels_with_grader_error": 0,
+        "table": {
+          "both_pass": 52,
+          "grader_pass_human_fail": 0,
+          "grader_fail_human_pass": 0,
+          "both_fail": 3
+        },
+        "raw_agreement": 1.0,
+        "kappa": {
+          "est": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 52,
+          "undefined_resamples": 461
+        },
+        "kappa_per_contestant": {
+          "gemini_flash": {
+            "est": null,
+            "lo": null,
+            "hi": null,
+            "n": 15,
+            "undefined_resamples": 10000
+          },
+          "gemini_pro": {
+            "est": 1.0,
+            "lo": null,
+            "hi": null,
+            "n": 17,
+            "undefined_resamples": 3682
+          },
+          "deepseek_flash": {
+            "est": null,
+            "lo": null,
+            "hi": null,
+            "n": 12,
+            "undefined_resamples": 10000
+          },
+          "deepseek_flash_nothink": {
+            "est": 1.0,
+            "lo": null,
+            "hi": null,
+            "n": 11,
+            "undefined_resamples": 1321
+          }
+        },
+        "grade_checks": {
+          "rows": 775,
+          "rows_other_rubric_version": 0,
+          "duplicate_keys": 0,
+          "error_rows": 0,
+          "rubric_versions": {
+            "r1": 775
+          },
+          "grader_versions": {
+            "gemini-3.8-flash": 775
+          },
+          "temperature_applied": {
+            "ignored": 775
+          }
+        }
+      }
+    },
+    "grader_verdict": "reliable",
+    "grader_reliable": true,
+    "rule": "deepseek_flash κ = 0.820 ≥ 0.6",
+    "contestants_below_threshold": [
+      "gemini_flash",
+      "deepseek_flash"
+    ]
   },
   "note_quality": {
-    "status": "pending",
-    "reason": "human labels unavailable, and the grader is not validated without them"
+    "status": "ok",
+    "source": "grader",
+    "grader": "deepseek_flash",
+    "models": {
+      "gemini_flash": {
+        "pass_rate": {
+          "est": 0.98,
+          "lo": 0.947917,
+          "hi": 1.0,
+          "n": 100
+        },
+        "criteria": {
+          "faithful_to_file": {
+            "est": 0.99,
+            "lo": 0.968085,
+            "hi": 1.0,
+            "n": 100
+          },
+          "states_reason": {
+            "est": 0.99,
+            "lo": 0.968085,
+            "hi": 1.0,
+            "n": 100
+          },
+          "cites_decisive_evidence": {
+            "est": 0.98,
+            "lo": 0.947917,
+            "hi": 1.0,
+            "n": 100
+          },
+          "no_invented_facts": {
+            "est": 1.0,
+            "lo": 1.0,
+            "hi": 1.0,
+            "n": 100
+          }
+        },
+        "notes_missing": 0,
+        "ungraded": 200
+      },
+      "gemini_pro": {
+        "pass_rate": {
+          "est": 0.94,
+          "lo": 0.889807,
+          "hi": 0.980952,
+          "n": 100
+        },
+        "criteria": {
+          "faithful_to_file": {
+            "est": 0.97,
+            "lo": 0.932039,
+            "hi": 1.0,
+            "n": 100
+          },
+          "states_reason": {
+            "est": 0.97,
+            "lo": 0.932039,
+            "hi": 1.0,
+            "n": 100
+          },
+          "cites_decisive_evidence": {
+            "est": 0.99,
+            "lo": 0.967033,
+            "hi": 1.0,
+            "n": 100
+          },
+          "no_invented_facts": {
+            "est": 0.98,
+            "lo": 0.948454,
+            "hi": 1.0,
+            "n": 100
+          }
+        },
+        "notes_missing": 0,
+        "ungraded": 200
+      },
+      "deepseek_flash": {
+        "pass_rate": {
+          "est": 0.96,
+          "lo": 0.916667,
+          "hi": 0.990991,
+          "n": 100
+        },
+        "criteria": {
+          "faithful_to_file": {
+            "est": 0.96,
+            "lo": 0.916667,
+            "hi": 0.990991,
+            "n": 100
+          },
+          "states_reason": {
+            "est": 0.98,
+            "lo": 0.948454,
+            "hi": 1.0,
+            "n": 100
+          },
+          "cites_decisive_evidence": {
+            "est": 1.0,
+            "lo": 1.0,
+            "hi": 1.0,
+            "n": 100
+          },
+          "no_invented_facts": {
+            "est": 0.98,
+            "lo": 0.948454,
+            "hi": 1.0,
+            "n": 100
+          }
+        },
+        "notes_missing": 0,
+        "ungraded": 200
+      },
+      "deepseek_flash_nothink": {
+        "pass_rate": {
+          "est": 0.74,
+          "lo": 0.649987,
+          "hi": 0.823009,
+          "n": 100
+        },
+        "criteria": {
+          "faithful_to_file": {
+            "est": 0.95,
+            "lo": 0.902913,
+            "hi": 0.989796,
+            "n": 100
+          },
+          "states_reason": {
+            "est": 0.86,
+            "lo": 0.788235,
+            "hi": 0.924528,
+            "n": 100
+          },
+          "cites_decisive_evidence": {
+            "est": 0.97,
+            "lo": 0.931503,
+            "hi": 1.0,
+            "n": 100
+          },
+          "no_invented_facts": {
+            "est": 0.83,
+            "lo": 0.752577,
+            "hi": 0.9,
+            "n": 100
+          }
+        },
+        "notes_missing": 1,
+        "ungraded": 200
+      }
+    }
   },
   "spend": {
     "status": "ok",

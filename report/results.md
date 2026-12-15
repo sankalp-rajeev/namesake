@@ -15,7 +15,7 @@ Every confidence interval is a 95% percentile bootstrap, resampling cases (case-
 | Results: deepseek_flash_nothink | `results/deepseek_flash_nothink.jsonl` | ok | 900 | `01a2051b10f9` |
 | Grades: deepseek_flash | `grades/deepseek_flash.jsonl` | ok | 400 | `08d046787345` |
 | Grades: gemini_flash | `grades/gemini_flash.jsonl` | ok | 775 | `e885fd247712` |
-| Human note labels | `labels/notes_human_80.csv` | missing (file not found) | 0 | — |
+| Human note labels | `labels/notes_human_80.csv` | ok | 80 | `50427f0990e6` |
 | Cost ledger | `ledger/razer-wsl.jsonl` | ok | 6,406 | `e52eaaf25e2b` |
 
 ## Dataset
@@ -160,11 +160,39 @@ Cost per 1,000 alerts is 1,000 × the mean recorded cost per call, failed calls 
 
 ## 8. Grader agreement with human labels (κ)
 
-> **Pending:** human labels labels/notes_human_80.csv: missing (file not found).
+Cohen's κ between each grader's PASS/FAIL and the owner's labels on 80 labelled run-0 notes (gemini_flash 20, gemini_pro 20, deepseek_flash 20, deepseek_flash_nothink 20). The CI resamples cases. Notes the grader failed to score (grader error) are left out.
+
+| Grader | Pairs | Raw agreement | κ: All notes | κ: gemini_flash | κ: gemini_pro | κ: deepseek_flash | κ: deepseek_flash_nothink |
+|---|---|---|---|---|---|---|---|
+| deepseek_flash | 80 | 97.5% | 0.82 (0.47–1.00) | n/a | 0.77 (0.00–1.00) | n/a | 0.83 (0.00–1.00) |
+| gemini_flash (partial: graded before the project suspension, D-17) | 55 | 100.0% | 1.00 (1.00–1.00) | n/a | 1.00 | n/a | 1.00 |
+
+**Rule (FR-3):** deepseek_flash κ = 0.820 ≥ 0.6, so the grader is treated as reliable and note quality below uses its grades.
+
+- **Flag (FM-6):** deepseek_flash's κ on gemini_flash's notes is undefined, below 0.6 or undefined; read its note quality with care.
+- **Flag (FM-6):** deepseek_flash's κ on deepseek_flash's notes is undefined, below 0.6 or undefined; read its note quality with care.
+
+![Dot plot of Cohen's kappa with 95% CIs per grader, overall and per contestant, with a dashed line at the 0.6 rule. deepseek_flash overall 0.82 (0.47–1.00); gemini_flash overall 1.00 (1.00–1.00).](figures/kappa.png)
+
+Agreement table for deepseek_flash (rows: grader, columns: human):
+
+| | Human PASS | Human FAIL |
+|---|---|---|
+| Grader PASS | 73 | 1 |
+| Grader FAIL | 1 | 5 |
+
+- **Flag (gemini_flash grades):** 25 labelled notes have no grade.
 
 ## 9. Case-note quality
 
-> **Pending:** human labels unavailable, and the grader is not validated without them.
+Share of the run-0 case notes deepseek_flash graded that it graded PASS on all four rubric criteria (a missing note counts as FAIL; notes outside the graded sample are counted as Ungraded and left out). Validated by the κ rule above.
+
+| Model | PASS rate | Faithful to file | States reason | Cites decisive evidence | No invented facts | Missing notes | Ungraded |
+|---|---|---|---|---|---|---|---|
+| gemini_flash | 98.0% (94.8–100.0%) | 99.0% (96.8–100.0%) | 99.0% (96.8–100.0%) | 98.0% (94.8–100.0%) | 100.0% (zero-width CI†) | 0 | 200 |
+| gemini_pro | 94.0% (89.0–98.1%) | 97.0% (93.2–100.0%) | 97.0% (93.2–100.0%) | 99.0% (96.7–100.0%) | 98.0% (94.8–100.0%) | 0 | 200 |
+| deepseek_flash | 96.0% (91.7–99.1%) | 96.0% (91.7–99.1%) | 98.0% (94.8–100.0%) | 100.0% (zero-width CI†) | 98.0% (94.8–100.0%) | 0 | 200 |
+| deepseek_flash_nothink | 74.0% (65.0–82.3%) | 95.0% (90.3–99.0%) | 86.0% (78.8–92.5%) | 97.0% (93.2–100.0%) | 83.0% (75.3–90.0%) | 1 | 200 |
 
 ## 10. Spend against the caps
 
