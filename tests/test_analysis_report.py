@@ -313,6 +313,25 @@ def test_missing_note_counts_as_fail_in_grader_note_quality(tmp_path):
     assert nq["pass_rate"]["est"] == pytest.approx(9 / 20)
 
 
+def test_missing_note_outside_the_graded_sample_is_ungraded_not_fail(tmp_path):
+    """r8 D-17 grades a sample: an unparsed run-0 note the grader never had in scope must not
+    be counted as a FAIL (it would bias the PASS rate down)."""
+    cfg = _kappa_world(tmp_path, grader_agrees=True)
+    path = tmp_path / "results/gemini_flash.jsonl"
+    rows = [json.loads(x) for x in path.read_text().splitlines()]
+    case = make_case(2, "ESCALATE")
+    rows[1] = make_result(case, "gemini_flash", 0, None, parse_error="bad json")
+    write_jsonl(path, rows)
+    gpath = tmp_path / "grades/gemini_pro.jsonl"
+    grades = [json.loads(x) for x in gpath.read_text().splitlines()]
+    write_jsonl(
+        gpath,
+        [g for g in grades if (g["case_id"], g["model_key"]) != ("FCB-0002", "gemini_flash")],
+    )
+    nq = _results(cfg)["note_quality"]["models"]["gemini_flash"]
+    assert nq["notes_missing"] == 0 and nq["ungraded"] >= 1
+
+
 # ------------------------------------------------------------------ V-10
 
 
@@ -399,3 +418,52 @@ dir = "{tmp_path}/out"
     (tmp_path / "out/results.json").write_text("{}\n")
     assert cli.main(["report", "--config", str(cfg_path), "--check"]) == 1
     assert "stale" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ r8 disclosure, FR-4 label
+
+
+def test_d17_disclosure_and_thinking_comparison_label(tmp_path):
+    from dataclasses import replace
+
+    from bench.analysis.render import suspension_disclosure
+    from bench.publish.card import render_card
+
+    build_world(tmp_path)
+    base = config(tmp_path)
+    r_plain = _results(base)
+    assert suspension_disclosure(r_plain) is None
+    md_plain = report.build(base)["results.md"].decode()
+    assert "Grading disclosure" not in md_plain and "Thinking comparison" not in md_plain
+
+    a, b = base.contestants[0], base.contestants[1]
+    cfg = replace(
+        base,
+        cross_grader_partial=True,
+        thinking_comparison=(a, b),
+        suspension=("2026-12-14", "namesake-bench-3011"),
+    )
+    r = _results(cfg)
+    text = suspension_disclosure(r)
+    assert "On 2026-12-14 Google suspended" in text and "namesake-bench-3011" in text
+    assert "appeal has been filed" in text and f"{cfg.grader} became the grader of record" in text
+    md = report.build(cfg)["results.md"].decode()
+    assert text in md
+    assert f"**Thinking comparison** (same model, thinking on vs off): {a} − {b}" in md
+    card = render_card(
+        r,
+        [],
+        300,
+        {
+            "sample_size": 100,
+            "seed": 1,
+            "stratify_factor": "x",
+            "license": "cc-by-4.0",
+            "repo_id": "u/d",
+        },
+        {"repo": "https://example.org", "kybench": "https://example.org/k"},
+        None,
+        60,
+    )
+    assert text in card
+    assert "thinking turned off" in card

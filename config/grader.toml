@@ -1,2 +1,6 @@
-# PRD r5 D-7. DeepSeek Flash cross-grades the human sample.
-grader_key = "gemini_flash"
+# PRD r8 D-17: deepseek_flash at temperature 0 grades a seeded stratified sample of run-0 notes:
+# per contestant `sample_per_decision` true-ESCALATE and as many true-CLEAR notes (100 per
+# contestant, 400 in all), always containing the owner's 80 labelled notes (20 per contestant).
+# No cross-grader. No Gemini calls of any kind (FM-11).
+grader_key = "deepseek_flash"
+sample_per_decision = 50

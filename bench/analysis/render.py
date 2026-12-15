@@ -151,6 +151,10 @@ def render(r: dict, figures: set[str]) -> str:
                 "present (see Data checks), so compare them with care.\n"
             )
 
+    disclosure = suspension_disclosure(r)
+    if disclosure:
+        w(disclosure + "\n")
+
     # ------------------------------------------------------------------ accuracy
     w("## 1. Decision accuracy\n")
     if not models:
@@ -217,12 +221,13 @@ def render(r: dict, figures: set[str]) -> str:
         )
         w("| Pair | Shared cases | Difference | CI excludes 0 |")
         w("|---|---|---|---|")
+        thinking = tuple(d.get("thinking_comparison") or ())
         for p in pw["pairs"]:
             ex = {True: "yes", False: "no", None: NA}[p["ci_excludes_zero"]]
-            w(
-                f"| {p['a']} − {p['b']} | {count(p['difference']['n'])} | "
-                f"{pp_ci(p['difference'])} | {ex} |"
-            )
+            label = f"{p['a']} − {p['b']}"
+            if (p["a"], p["b"]) == thinking:
+                label = f"**Thinking comparison** (same model, thinking on vs off): {label}"
+            w(f"| {label} | {count(p['difference']['n'])} | {pp_ci(p['difference'])} | {ex} |")
         w("")
         narrower = [
             f"{p['a']} − {p['b']}"
@@ -379,7 +384,16 @@ def render(r: dict, figures: set[str]) -> str:
             ks = [num_ci(x["kappa"])] + [
                 num_ci(x["kappa_per_contestant"].get(m)) for m in d["contestants"]
             ]
-            w(f"| {g} | {count(x['pairs'])} | {pct(x['raw_agreement'])} | " + " | ".join(ks) + " |")
+            label = (
+                f"{g} (partial: graded before the project suspension, D-17)"
+                if g == d.get("cross_grader") and d.get("cross_grader_partial")
+                else g
+            )
+            w(
+                f"| {label} | {count(x['pairs'])} | {pct(x['raw_agreement'])} | "
+                + " | ".join(ks)
+                + " |"
+            )
         w("")
         main = ga["graders"].get(d["grader"], {})
         verdict = ga["grader_verdict"]
@@ -393,7 +407,7 @@ def render(r: dict, figures: set[str]) -> str:
         elif verdict == "reliable":
             w(
                 f"**Rule (FR-3):** {ga['rule']}, so the grader is treated as reliable and note "
-                f"quality below uses its grades of all run-0 notes.\n"
+                f"quality below uses its grades.\n"
             )
         elif verdict == "not_reliable":
             w(
@@ -466,8 +480,9 @@ def render(r: dict, figures: set[str]) -> str:
         _pending(w, nq)
     elif nq["source"] == "grader":
         w(
-            f"Share of run-0 case notes that {nq['grader']} graded PASS on all four rubric "
-            "criteria (a missing note counts as FAIL). Validated by the κ rule above.\n"
+            f"Share of the run-0 case notes {nq['grader']} graded that it graded PASS on all "
+            "four rubric criteria (a missing note counts as FAIL; notes outside the graded "
+            "sample are counted as Ungraded and left out). Validated by the κ rule above.\n"
         )
         w(
             "| Model | PASS rate | Faithful to file | States reason | Cites decisive evidence | "
@@ -603,3 +618,30 @@ def render(r: dict, figures: set[str]) -> str:
         "- **Latency:** p50/p95 by linear interpolation over calls without a provider error."
     )
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def suspension_disclosure(r: dict) -> str | None:
+    """r8 D-17: one factual paragraph, shared by the report and the data card."""
+    d = r.get("design", {})
+    sus = d.get("grading_suspension")
+    if not sus:
+        return None
+    grades = r.get("inputs", {}).get("grades", {})
+    grader, partial = d.get("grader"), d.get("cross_grader")
+    n_g = (grades.get(grader) or {}).get("records")
+    n_p = (grades.get(partial) or {}).get("records")
+    labelled = d.get("labels_per_contestant", 0) * len(d.get("contestants", []))
+    text = (
+        f"**Grading disclosure (D-17).** On {sus['date']} Google suspended the Google Cloud "
+        f"project used for the Gemini calls ({sus['project']}) during note grading, after every "
+        "contestant run had finished; an appeal has been filed. "
+        f"{grader} became the grader of record, on a stratified sample of "
+        f"{count(n_g) if n_g is not None else NA} run-0 notes that contains the {labelled} "
+        "human-labelled notes."
+    )
+    if d.get("cross_grader_partial") and n_p is not None:
+        text += (
+            f" The {count(n_p)} grades {partial} made before the suspension are shown as a "
+            "partial, secondary result."
+        )
+    return text + " No Gemini calls were made after the suspension."

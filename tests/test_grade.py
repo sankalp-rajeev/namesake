@@ -10,21 +10,30 @@ from types import SimpleNamespace
 import pytest
 
 from bench import cli
+from bench.config import ROOT
 from bench.grade import command
 from bench.grade.review import CONTESTANTS, HEADER, sample
 from bench.grade.rubric import CRITERIA, RESPONSE_SCHEMA, score
 from bench.grade.runner import (
     GRADER_CONFIG,
-    grade_all,
     grade_one,
     load_grader_key,
     load_inputs,
     rows,
 )
+from bench.grade.runner import grade_all as _grade_all
 from bench.run.prompt import build_grade_prompt, sop_text
 
 YES = dict.fromkeys(CRITERIA, True)
-PRIMARY = load_grader_key(GRADER_CONFIG)
+# These tests exercise the r5-r7 flow (gemini_flash grades every note, deepseek_flash
+# cross-grades the human sample) offline; r8 D-17 grading is tested in test_grade_d17.py.
+R7_CONFIG = ROOT / "config/grader_r7.toml"
+PRIMARY = load_grader_key(R7_CONFIG)
+
+
+def grade_all(*args, **kwargs):
+    kwargs.setdefault("grader_config", R7_CONFIG)
+    return _grade_all(*args, **kwargs)
 
 
 def test_rubric():
@@ -279,6 +288,8 @@ def test_cli_fake_only(tmp_path, monkeypatch):
     monkeypatch.setattr(command, "ROOT", tmp_path)
     args = [
         "grade",
+        "--grader-config",
+        str(R7_CONFIG),
         "--cases",
         str(cases),
         "--results-dir",
@@ -407,8 +418,11 @@ def test_r7_sample_is_80_notes_from_four_contestants():
     assert PER_MODEL * len(CONTESTANTS) == 80 and SHEET == "notes_human_80.csv"
 
 
-def test_r5_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):
-    assert PRIMARY == "gemini_flash"
+def test_r8_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):
+    from bench.grade.runner import load_grader_config
+
+    assert PRIMARY == "gemini_flash"  # the r7 flow these tests exercise
+    assert load_grader_config(GRADER_CONFIG) == ("deepseek_flash", 50)  # r8 D-17 default
     monkeypatch.setenv("BENCH_FAKE", "1")
     monkeypatch.setattr(command, "ROOT", tmp_path)
     assert cli.main(["grade", "--grades-dir", str(tmp_path / "grades")]) == 2

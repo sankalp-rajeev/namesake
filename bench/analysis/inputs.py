@@ -53,7 +53,10 @@ class ReportConfig:
     runs: int | None = None  # expected runs per case (FR-2: 5); None = whatever is present
     prompt_version: str | None = None  # result rows at this prompt version only
     rubric_version: str | None = None  # grade rows at this rubric version only
-    labels_per_contestant: int = 20  # FR-3: 60 notes, 20 per contestant
+    labels_per_contestant: int = 20  # FR-3: 20 notes per contestant
+    cross_grader_partial: bool = False  # r8 D-17: the second grader stopped part-way
+    thinking_comparison: tuple[str, ...] = ()  # FR-4 (D-16): (thinking on, thinking off)
+    suspension: tuple[str, str] | None = None  # r8 D-17: (date, project) of the suspension
 
     def resolve(self, p: str) -> Path:
         """Paths are relative to the repo root (not the cwd), so output never depends on it."""
@@ -90,6 +93,16 @@ def load_config(path: Path | str = DEFAULT_CONFIG, **overrides) -> ReportConfig:
         "prompt_version": design.get("prompt_version"),
         "rubric_version": design.get("rubric_version"),
         "labels_per_contestant": design.get("labels_per_contestant", 20),
+        "cross_grader_partial": bool(models.get("cross_grader_partial", False)),
+        "thinking_comparison": tuple(models.get("thinking_comparison", ())),
+        "suspension": (
+            (
+                str(raw["disclosure"]["grading_suspended_on"]),
+                str(raw["disclosure"]["grading_suspended_project"]),
+            )
+            if "disclosure" in raw
+            else None
+        ),
     }
     for k, v in overrides.items():
         if v is not None:

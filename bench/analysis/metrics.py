@@ -565,10 +565,13 @@ def note_quality(inp: Inputs, cfg: ReportConfig, agreement: dict, tallies: dict,
                 has_note = t.run0_notes.get(c["case_id"])
                 if has_note is None:
                     continue  # no run-0 result for this case
-                if not has_note:  # nothing to grade: the note fails every criterion
+                g = idx.get((c["case_id"], mk, 0))
+                if not has_note:  # nothing to grade: the note fails every criterion...
+                    if g is None:  # ...if it is in the grader's scope (r8 D-17 grades a sample)
+                        ungraded += 1
+                        continue
                     den[i], no_note = 1, no_note + 1
                     continue
-                g = idx.get((c["case_id"], mk, 0))
                 if g is None or g.get("error") is not None:
                     ungraded += 1
                     continue
@@ -658,6 +661,22 @@ def compute(inp: Inputs, cfg: ReportConfig) -> dict:
             "contestants": list(cfg.contestants),
             "grader": cfg.grader,
             "cross_grader": cfg.cross_grader,
+            **({"cross_grader_partial": True} if cfg.cross_grader_partial else {}),
+            **(
+                {"thinking_comparison": list(cfg.thinking_comparison)}
+                if cfg.thinking_comparison
+                else {}
+            ),
+            **(
+                {
+                    "grading_suspension": {
+                        "date": cfg.suspension[0],
+                        "project": cfg.suspension[1],
+                    }
+                }
+                if cfg.suspension
+                else {}
+            ),
             "bootstrap": {
                 "resamples": stats.RESAMPLES,
                 "seed": stats.SEED,

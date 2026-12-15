@@ -1,0 +1,40 @@
+Traceback (most recent call last):
+  File "/home/sankalp/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/lib/python3.11/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sankalp/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/home/sankalp/projects/namesake/bench/grade/runner.py", line 158, in grade_all
+    row = await grade_one(client, grader, key, cases[key[0]], notes[key])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sankalp/projects/namesake/bench/grade/runner.py", line 96, in grade_one
+    response = await client.complete(
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sankalp/projects/namesake/bench/client/__init__.py", line 135, in complete
+    resp = await asyncio.wait_for(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sankalp/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/lib/python3.11/asyncio/tasks.py", line 476, in wait_for
+    await waiter
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/sankalp/projects/namesake/.venv/bin/bench", line 10, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/sankalp/projects/namesake/bench/cli.py", line 527, in main
+    return func(args) if func else _stub(args.stage)
+           ^^^^^^^^^^
+  File "/home/sankalp/projects/namesake/bench/grade/command.py", line 67, in cmd_grade
+    run(Client(models, ledger, fake=fake))
+  File "/home/sankalp/projects/namesake/bench/grade/command.py", line 44, in run
+    asyncio.run(
+  File "/home/sankalp/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/lib/python3.11/asyncio/runners.py", line 190, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/home/sankalp/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/lib/python3.11/asyncio/runners.py", line 123, in run
+    raise KeyboardInterrupt()
+KeyboardInterrupt
+[0;1;31menv failed with exit status 130.[0m

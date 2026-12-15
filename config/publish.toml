@@ -24,7 +24,13 @@ results_md = "report/results.md"
 # Numbers the write-up may use that are not results (reviewed here, kept short), matched by
 # value or exactly as written (e.g. "70B"). Results themselves must come from
 # report/writeup_numbers.md or report/results.md. Dates such as "April 2026" are not checked.
-extra_numbers = []
+extra_numbers = [
+  "60",   # V-4: the owner hand-checked 60 cases (labels/cases_handcheck_60.csv)
+  "662",  # S-2 paraphrase review (D-14): 662 of 750 label-changing rewrites passed the validator
+  "750",  # S-2 paraphrase review (D-14): 750 red-team rewrites
+  "43%",  # S-2 paraphrase review (D-14): the validator rejected 43% of honest rewrites
+  "$0.57",  # report $0.5729, rounded to cents (deepseek_flash_nothink cost per 1,000 alerts)
+]
 
 [output]
 dir = "publish/hf"

@@ -24,6 +24,7 @@ from bench.client.providers import (
     FakeProvider,
     PermanentError,
     Provider,
+    ProviderSuspended,
     TransientError,
     VertexProvider,
 )
@@ -48,6 +49,11 @@ class Completion:
     started_at: str
     system_fingerprint: str | None = None
     finish_reason: str | None = None
+
+
+class ProviderHalted(Exception):
+    """Raised for the call that hit a suspension and for every call after it (FM-11, V-16):
+    no budget is reserved and nothing is sent once the client has halted."""
 
 
 def parse_response(text: str, schema: dict) -> tuple[dict | None, str | None]:
@@ -100,6 +106,9 @@ class Client:
             }
         self.models = models
         self._providers: dict[str, Provider] = dict(providers or {})
+        # FM-11: set once, by the first suspension / permission-denied response. From then on
+        # complete() refuses every call, for every model and provider, before reserving budget.
+        self.halted: str | None = None
 
     def provider_for(self, spec: ModelSpec) -> Provider:
         if spec.provider not in self._providers:
@@ -117,6 +126,8 @@ class Client:
         purpose: str = "contestant",
         ref: str | None = None,
     ) -> Completion:
+        if self.halted is not None:
+            raise ProviderHalted(self.halted)
         spec = self.models[model_key]
         provider = self.provider_for(spec)
         est_in = estimate_input_tokens(system, user, json.dumps(response_schema))
@@ -127,15 +138,30 @@ class Client:
         last_error: str | None = None
 
         for attempt in range(MAX_RETRIES + 1):
+            if self.halted is not None:  # another call hit a suspension during our backoff
+                raise ProviderHalted(self.halted)
             res = self.ledger.reserve(
                 spec, est_in, max_out, purpose=purpose, ref=ref
             )  # BudgetExceeded propagates
             t_attempt = time.monotonic()
+
+            async def send() -> object:
+                # Runs inside wait_for's task: check the halt right before sending, and set it
+                # the moment a suspension is raised, before any other task can start a call.
+                if self.halted is not None:
+                    raise ProviderHalted(self.halted)
+                try:
+                    return await provider.generate(spec, system, user, response_schema, temperature)
+                except ProviderSuspended as exc:
+                    if self.halted is None:
+                        self.halted = f"{model_key}: {exc}"
+                    raise
+
             try:
-                resp = await asyncio.wait_for(
-                    provider.generate(spec, system, user, response_schema, temperature),
-                    timeout=self.timeout_s,
-                )
+                resp = await asyncio.wait_for(send(), timeout=self.timeout_s)
+            except ProviderHalted:
+                self.ledger.release(res)  # nothing was sent for this reservation
+                raise
             except TimeoutError:
                 last_error = f"timeout after {self.timeout_s:g}s"
                 # The provider may still bill; charge the worst case we reserved (FM-5).
@@ -153,6 +179,10 @@ class Client:
                     error=last_error,
                     charge_reservation=exc.billed,
                 )
+            except ProviderSuspended as exc:
+                # Recorded once in the ledger (the call was made); the client is now halted.
+                self.ledger.record(res, 0, 0, purpose=purpose, ref=ref, error=str(exc))
+                raise ProviderHalted(self.halted or str(exc)) from exc
             except PermanentError as exc:
                 last_error = str(exc)
                 total_cost += self.ledger.record(

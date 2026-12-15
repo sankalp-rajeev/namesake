@@ -1,9 +1,9 @@
 # PROGRESS
 
-Spec: docs/PRD.md r7 (hash `4c23d08ffb35`, approved 2026-12-14, [PR #10](https://github.com/sankalp-rajeev/namesake/pull/10); r6 was `038a70cc27fe`, r5 `eaa13b0c3f77`). Handoff: docs/HANDOFF.md.
+Spec: docs/PRD.md r8 (content hash `a1dedea94d23`, approved 2026-12-14; committed on branch `s3-results`; r7 was `4c23d08ffb35`, r6 `038a70cc27fe`). Handoff: docs/HANDOFF.md.
 
 ## Current slice
-**S-2: hardened dataset** (branch `s2-dataset`, rebased onto main after PR #10, PRD r7). The 300-case dataset `data/cases/cases_v1.jsonl` is built (V-2, V-3 pass). **V-4 passed (60/60)** and the truth rationale text is fixed. V-14 is recorded as saturated (attempt 2, all 60/60). **V-13 passed.** PR #8 is ready for review. S-3 is next; per r7 it merges `probe-cheap` first.
+**S-5: analysis and report on the full run** (branch `s3-results`). S-3 is complete (3,600 rows, 0 errors). Google suspended project `namesake-bench-3011` during S-4 grading; PRD r8 (D-17) moved grading to deepseek_flash on a 400-note sample, now done. V-8's owner labels are in and the report shows κ. Next: the remaining S-5 report content (suspension disclosure, the thinking comparison), then S-6. **No Gemini calls of any kind** (FM-11).
 
 ## Slice status
 | Slice | Status | V-IDs | Evidence |
@@ -11,18 +11,18 @@ Spec: docs/PRD.md r7 (hash `4c23d08ffb35`, approved 2026-12-14, [PR #10](https:/
 | S-0 | Done (squash-merged as f5a0926) | V-0 | [PR #1](https://github.com/sankalp-rajeev/namesake/pull/1): fresh-clone run + CI `lint-and-test` pass |
 | S-1 | [PR #3](https://github.com/sankalp-rajeev/namesake/pull/3) merged | V-1 ✅, V-5 ✅, V-7 ✅, V-11 ✅ (D-9: harden), V-13 ✅ (2026-12-14) | [report/s1_results.md](report/s1_results.md); S-1 PR; `BENCH_FAKE=1 pytest -q`: 145 passed |
 | S-2 | Done; [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8) ready for review | V-1 ✅ (r6), V-2 ✅, V-3 ✅, V-4 ✅ (2026-12-14, owner hand-check 60/60), V-14 ❌ twice → proceed and report saturation (r6 D-9) | [report/s2_calibration2.md](report/s2_calibration2.md), [report/s2_calibration.md](report/s2_calibration.md) (attempt 1); [PR #8](https://github.com/sankalp-rajeev/namesake/pull/8); `BENCH_FAKE=1 pytest -q`: 417 passed |
-| S-3 | Offline proof passed, paid run pending | V-6 (fake) | [PR #6](https://github.com/sankalp-rajeev/namesake/pull/6) |
-| S-4 | Merged as `ac3e81a`, tested on S-1 results | V-8 pending | [PR #2](https://github.com/sankalp-rajeev/namesake/pull/2) |
+| S-3 | Done on `s3-results` (not yet merged) | V-6 ✅ (3,600 unique keys, 0 duplicates, 0 provider errors, wall 15 + 37 min), V-15 ✅ | `results/*.jsonl`, `logs/s3_runs*.log`; PRs [#11](https://github.com/sankalp-rajeev/namesake/pull/11), [#12](https://github.com/sankalp-rajeev/namesake/pull/12) |
+| S-4 | Done on `s3-results` (r8 D-17) | V-8 ✅ (owner labels 80; deepseek_flash κ 0.82), V-16 ✅ | `grades/`, `labels/notes_human_80.csv`, report §8; PR [#13](https://github.com/sankalp-rajeev/namesake/pull/13) |
 | S-5 | [PR #5](https://github.com/sankalp-rajeev/namesake/pull/5) merged as `64a58d8` | V-9 ✅, V-10 ✅ | [report/results.md](report/results.md); `BENCH_FAKE=1 pytest -q`: 230 passed; see the S-5 log below |
 | S-6 | Tooling PR open (`s6-publish`); publishing waits for S-2/S-3/S-4 final results, V-4 and the owner | V-12 ⏳ (manual, after `--make-public`) | see the S-6 log below |
 
 ## Ledger totals
 | Bucket | Cap | Spent |
 |---|---|---|
-| Google | $55.00 (r5, D-13) | $3.6875 (S-1 $0.5735 + V-14 attempt 1 $1.6521 + V-14 attempt 2 $1.4619) |
-| DeepSeek | $5.00 (r5, D-13) | $0.8768 (S-1 $0.0375 + V-14 attempt 1 $0.1797 + V-14 attempt 2 $0.2024 + 300-case prose $0.4572; cache-miss peak rate, so actual spend is lower) |
+| Google | $55.00 (r5, D-13) | $31.5404: S-1 $0.5735, V-14 $3.1140, probe $0.0392, S-3 contestants $20.8846, S-4 gemini_flash grading (partial, before the suspension) $6.9291 |
+| DeepSeek | $5.00 (r5, D-13) | $3.5251: contestants $2.1885 (incl. S-1, V-14, probe, S-3), prose $0.6521, S-4 deepseek_flash grading (D-17) $0.6845 |
 
-Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 1,235 rows: 382 from the Razer (S-1 and V-14 attempt 1) and 853 from the ROG (V-14 attempt 2: 119 prose and 191 contestant attempts; 300-case build: 543 prose). Transient errors were recorded at $0 and retried successfully (FR-6): two Vertex 504s in attempt 1, and ten Vertex 429s and one 504 in attempt 2, all on gemini_flash. 0 estimated charges, 0 over-reservation rows.
+Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 6,406 rows. The 192 Vertex 403 rows from the suspension were recorded at $0.
 
 ## V-14 outcome (S-2 calibration)
 **Attempt 1 (2026-12-14, Razer): FAIL.** All three contestants scored 60/60 (100%; Wilson 95% CI 94.0–100%). That is above the 95% ceiling, so the hardened cases were still saturated.
@@ -42,6 +42,8 @@ Ledger: `ledger/razer-wsl.jsonl` (historical name kept per r6 D-11), 1,235 rows:
 - **Local PYTHONPATH:** the ROG's shell sets `PYTHONPATH=/usr/lib/python3/dist-packages`, so keep the `env -u PYTHONPATH` prefix there too. The Razer's shell sources ROS Jazzy (`PYTHONPATH=/opt/ros/jazzy/...python3.12`), which breaks pytest in the 3.11 venv. Run local commands with `env -u PYTHONPATH`. CI is unaffected.
 
 ## Blockers / owner actions
+- **V-8 labels ✅ (2026-12-15):** owner labels, made blind to grader output; a second independent rater (orchestrator) agreed on 80/80 (`labels/notes_human_80.csv`).
+- **Google suspension (2026-12-14, FM-11):** project `namesake-bench-3011` was suspended during S-4 grading (first 403 at 04:14:49Z). No Gemini calls of any kind; an appeal is filed by the owner. PRD r8 D-17 rescoped grading.
 - **V-13 ✅ (2026-12-14):** Cloud Billing Reports show a net cost of $0.00 after credits; $68.38 of the $70 credits remain; the earliest credit expires 2027-02-05.
 - **V-4 ✅ (2026-12-14):** owner hand-check, 60/60; cross-checked by two independent agent reviews (`labels/cases_handcheck_60.csv`).
 - **Ledger rule (owner, 2026-12-14):** no paid call from `~/projects/namesake` until `probe-cheap`'s 120 ledger rows (1,236–1,355: Google $0.0392, DeepSeek $0.0358) are merged into main. The `probe-cheap` PR brings them, so the rule lifts when it merges.
@@ -311,4 +313,31 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 - **V-15 (offline part) ✅:** `tests/test_thinking.py`. The three default contestants' request payloads are byte-identical to the r6 fixtures; deepseek_flash_nothink sends thinking disabled; a resume with a different setting is refused. The S-3 row checks come with the paid run.
 - The V-6 fake proof stays at 4,500 keys (3 contestants × 5 runs, as r7 V-6 states) and is pinned to those three models.
 - `BENCH_FAKE=1 pytest -q`: 438 passed; ruff clean; `bench report --check` up to date.
+
+### 2026-12-14/15 — S-3 run, Google suspension, D-17 grading, V-8 labels, S-5 report switch
+- **S-3 (approved):** `bench run --cases data/cases/cases_v1.jsonl --runs 1`, then `--runs 3`, from main, under `systemd-inhibit` + `nohup`. Totals: 3,600 rows (900 per contestant, unique keys), 0 provider errors, 12 parse failures (all deepseek_flash_nothink), $22.81. V-15: every deepseek_flash_nothink row has `thinking` = disabled and 0 reasoning tokens; every other row has `default`.
+- **S-4 grading:** PR #12 (4 contestants, 80-note sample, `--retry-errors`) and PR #13 (concurrency 8). gemini_flash had 775 grades when Google suspended the project. The 195 error rows (192 Vertex 403, 3 unparsed answers) moved to `grades/gemini_flash.errors.jsonl`. The grader kept sending refused calls for about 90 s, which led to FM-11 / V-16.
+- **PRD r8:** the owner edited `docs/PRD.md` directly; the final newline was added at the owner's direction, so the file sha256 is `4f22e3c907e847f1…`.
+- **FM-11 / V-16:** stop-on-suspension guard in the client, runner and grader (`tests/test_suspension.py`). Paid grading refuses any Gemini grader.
+- **D-17 grading:** deepseek_flash on a 400-note sample (50 true-ESCALATE + 50 true-CLEAR per contestant), seeded, containing exactly the owner's 80 notes (checked before any call). 399 calls, $0.6822. FCB-0171 (unparsed answer) is FAIL with no call. FCB-0071's grader schema error was archived to `grades/deepseek_flash.errors.jsonl` and the note regraded once ($0.0023, PASS).
+- **V-8:** owner labels, made blind to grader output; a second independent rater (orchestrator) agreed on 80/80. 74 PASS and 6 FAIL. One empty trailing `,,,` row from the editor was removed before commit.
+- **κ (report §8):**
+  - deepseek_flash on 80 notes: κ = 0.82 (0.47–1.00), raw agreement 97.5%. FR-3 rule met (≥ 0.6), so note quality uses its grades.
+  - gemini_flash, partial, on its 55 labelled notes: κ = 1.00.
+  - Per-contestant κ is undefined where the owner marked all 20 PASS (gemini_flash, deepseek_flash).
+- **S-5 switch:** `config/report.toml` covers the full run (cases_v1, results/, 3 runs, p3, 4 contestants, grader deepseek_flash, gemini_flash marked partial).
+  - Fix: an unparsed run-0 note counts as FAIL only if the grader has it in scope; D-17 grades a sample. Before the fix, deepseek_flash_nothink showed 74/104.
+  - `bench report --check` passes.
+- **Dry-run `bench publish`:** builds; the push gate passes once note quality is available. Still to do in S-5/S-6:
+  - disclose the suspension in the report and card (D-17);
+  - name the deepseek_flash vs deepseek_flash_nothink pair as the thinking comparison (FR-4);
+  - write the write-up.
+
+### 2026-12-15 — S-5/S-6 final steps (write-up, D-17 disclosure, thinking comparison)
+- `docs/writeup.md` was copied from the owner's file (sha256 `3dcab490cda5ef6b…`, 906 words). Pre-approved `[writeup] extra_numbers` in `config/publish.toml`, each with a source comment: 60 (V-4), and 662, 750, 43% (S-2 paraphrase review, D-14).
+- **Write-up check:** $0.57 (line 21) approved by the owner as an extra number ("report $0.5729, rounded to cents"); every number now traces to the report or the reviewed allow-list.
+- **D-17 disclosure:** one factual paragraph, generated from `config/report.toml` `[disclosure]` plus the grade-file counts. It appears after the report's Summary and at the top of the card's Results section.
+- **Card limit corrected:** "Default settings" now names the deliberate exception, deepseek_flash_nothink (thinking off, D-16).
+- **FR-4:** the deepseek_flash − deepseek_flash_nothink row in report §3 is labelled "Thinking comparison (same model, thinking on vs off)".
+- **Checks:** `BENCH_FAKE=1 pytest -q` 453 passed; ruff clean; `bench report --check` up to date. Dry-run `bench publish` builds with no push blockers.
 

@@ -11,6 +11,7 @@ from collections import Counter
 from bench.analysis.fmt import ZERO_WIDTH, count, num_ci, pct, pct_ci, usd
 from bench.analysis.inputs import FACTOR_LEVELS
 from bench.analysis.metrics import near_threshold
+from bench.analysis.render import suspension_disclosure
 
 # FR-5: the limits section must name these five.
 LIMITS = (
@@ -198,6 +199,9 @@ def render_card(
     )
 
     w("## Results\n")
+    disclosure = suspension_disclosure(results)
+    if disclosure:
+        w(disclosure + "\n")
     w(_results_section(results))
 
     w("## Limits\n")
@@ -208,7 +212,9 @@ def render_card(
         "applies this written procedure well; it says nothing about real compliance "
         "performance.\n"
         "- **Default settings.** Models ran at provider-default sampling and thinking "
-        "settings, so results reflect default effort, not maximum capability.\n"
+        "settings, so results reflect default effort, not maximum capability. The one "
+        "exception is deliberate: deepseek_flash_nothink is the same DeepSeek model with "
+        "thinking turned off, as a cost comparison (D-16).\n"
     )
 
     w("## Intended use\n")
