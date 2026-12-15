@@ -219,7 +219,7 @@ def test_provider_limits_even_in_fake_mode(tmp_path):
         client = Client(models, ledger, fake=True, providers={"fake": Measured()})
         summary = asyncio.run(run_all(cases, list(models), 2, client, tmp_path / "res"))
     assert peaks == {"vertex": 8, "deepseek": 8}
-    assert summary.written == 60 and summary.errors == 0
+    assert summary.written == 80 and summary.errors == 0  # 4 contestants (r7) x 10 cases x 2 runs
     assert len(prompts) == 10 and all(len(p) == 1 for p in prompts.values())
 
 

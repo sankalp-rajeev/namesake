@@ -19,7 +19,10 @@ STAGES: dict[str, str] = {
 }
 
 
-DEFAULT_MODELS = "gemini_flash,gemini_pro,deepseek_flash"
+# FR-2 (r7, D-16): the four contestants. The S-1 / V-14 minimal reports keep the original three,
+# so report/s1_results.md and report/s2_calibration*.md stay reproducible.
+DEFAULT_MODELS = "gemini_flash,gemini_pro,deepseek_flash,deepseek_flash_nothink"
+S1_REPORT_MODELS = "gemini_flash,gemini_pro,deepseek_flash"
 
 
 def _stub(stage: str) -> int:
@@ -273,7 +276,7 @@ def _cmd_s1_report(args: argparse.Namespace) -> int:
         print("--s1-minimal needs --cases, --results-dir and --out", file=sys.stderr)
         return 2
     models = load_models(args.models_config)
-    keys = [k.strip() for k in (args.models or DEFAULT_MODELS).split(",") if k.strip()]
+    keys = [k.strip() for k in (args.models or S1_REPORT_MODELS).split(",") if k.strip()]
     from bench.run.prompt import PROMPT_VERSION
 
     text = render(

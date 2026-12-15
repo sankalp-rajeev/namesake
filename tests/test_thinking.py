@@ -161,12 +161,19 @@ def test_rows_record_the_setting_and_resume_refuses_a_different_one(tmp_path):
 def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp_path):
     """S-3 keeps refusing a model with no measurements; a probe run can opt into budgeting
     each call at its worst case. Fake transport, $0."""
+    from dataclasses import replace
+
     from bench.client.providers import FakeProvider
     from bench.gen.build import generate
 
-    probe = load_models(ROOT / "config/models_probe.yaml")
+    loaded = load_models(ROOT / "config/models_probe.yaml")
+    # Keys with no measurement file anywhere (the probe keys themselves are measured now).
+    probe = {
+        "unmeasured_nothink": replace(loaded["deepseek_flash_nothink"], key="unmeasured_nothink"),
+        "unmeasured_lite": replace(loaded["gemini_flash_lite"], key="unmeasured_lite"),
+    }
     cases = [b.case for b in generate(2)]
-    keys = ["deepseek_flash_nothink", "gemini_flash_lite"]
+    keys = ["unmeasured_nothink", "unmeasured_lite"]
     provider = FakeProvider()
     with Ledger(tmp_path / "l.jsonl", {"google": 55.0, "deepseek": 5.0}) as ledger:
         client = Client(probe, ledger, fake=True, providers={"fake": provider})
@@ -189,11 +196,40 @@ def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp
     assert s.planned == 4 and len(provider.calls) == 4
     assert sum("budgeting all 2 calls at their worst case" in x for x in logs) == 2
     rows = [
-        json.loads(x)
-        for x in (tmp_path / "b/deepseek_flash_nothink.jsonl").read_text().splitlines()
+        json.loads(x) for x in (tmp_path / "b/unmeasured_nothink.jsonl").read_text().splitlines()
     ]
     assert {r["thinking"] for r in rows} == {"disabled"}
-    rows = [
-        json.loads(x) for x in (tmp_path / "b/gemini_flash_lite.jsonl").read_text().splitlines()
-    ]
+    rows = [json.loads(x) for x in (tmp_path / "b/unmeasured_lite.jsonl").read_text().splitlines()]
     assert {r["thinking"] for r in rows} == {"default"}
+
+
+def test_preflight_prices_the_nothink_contestant_from_the_probe_measurements(tmp_path):
+    """r7: all four contestants are measured on the V-14 cases (three in s2_calibration2,
+    deepseek_flash_nothink in results/probe), so S-3's preflight needs no worst-case flag."""
+    from bench.client.providers import FakeProvider
+    from bench.gen.build import generate
+
+    keys = ["gemini_flash", "gemini_pro", "deepseek_flash", "deepseek_flash_nothink"]
+    provider = FakeProvider()
+    logs: list[str] = []
+    with Ledger(tmp_path / "l.jsonl", {"google": 55.0, "deepseek": 5.0}) as ledger:
+        client = Client(load_models(), ledger, fake=True, providers={"fake": provider})
+        s = asyncio.run(
+            run_all([b.case for b in generate(2)], keys, 1, client, tmp_path / "o", log=logs.append)
+        )
+    assert s.planned == 8 and len(provider.calls) == 8
+    assert any("estimate deepseek_flash_nothink (probe)" in x for x in logs)
+    assert any("estimate deepseek_flash (s2_calibration2)" in x for x in logs)
+    assert not any("worst case" in x for x in logs)
+
+
+def test_bench_run_defaults_to_the_four_r7_contestants():
+    from bench import cli
+
+    assert cli.DEFAULT_MODELS.split(",") == [
+        "gemini_flash",
+        "gemini_pro",
+        "deepseek_flash",
+        "deepseek_flash_nothink",
+    ]
+    assert set(cli.DEFAULT_MODELS.split(",")) == set(load_models())

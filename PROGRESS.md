@@ -303,3 +303,12 @@ Branch `s6-publish`, rebased onto `origin/main` 1d7ccce (S-3 and S-4 merged). FR
 
   Both cheap setups fall inside V-14's 50–95% band on these cases. Every miss is listed in the summary.
 
+### 2026-12-14 — S-3 prep: probe-cheap merged into the benchmark (r7 D-16)
+- `probe-cheap` was rebased onto main bab217e (#8 merged): `git rebase --onto origin/main 5139dd6 probe-cheap`. The only conflict was in PROGRESS.md, with both sides kept. The ledger merged as an append: main's 1,235 rows are an exact prefix, plus 120 probe rows.
+- `config/models.yaml` gains `deepseek_flash_nothink` (`deepseek-flash`, `thinking: disabled`, $0.30 / $1.20, bucket deepseek, max_output_tokens 16,384). `config/models_probe.yaml` stays as the probe record. `config/report.toml` is unchanged until S-5.
+- `bench run` defaults to the four r7 contestants. The S-1 and V-14 minimal reports keep the original three, so those files stay reproducible.
+- S-3 preflight prices each contestant from its own V-14-case measurements: three in `results/s2_calibration2/`, `deepseek_flash_nothink` in `results/probe/`. No worst-case flag is needed.
+- **V-15 (offline part) ✅:** `tests/test_thinking.py`. The three default contestants' request payloads are byte-identical to the r6 fixtures; deepseek_flash_nothink sends thinking disabled; a resume with a different setting is refused. The S-3 row checks come with the paid run.
+- The V-6 fake proof stays at 4,500 keys (3 contestants × 5 runs, as r7 V-6 states) and is pinned to those three models.
+- `BENCH_FAKE=1 pytest -q`: 438 passed; ruff clean; `bench report --check` up to date.
+
