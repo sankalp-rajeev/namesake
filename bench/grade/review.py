@@ -9,7 +9,9 @@ from pathlib import Path
 from bench.grade.rubric import CRITERIA
 from bench.run.prompt import public_view, sop_text
 
-CONTESTANTS = ("gemini_flash", "gemini_pro", "deepseek_flash")
+# FR-3 (r7, D-16): four contestants, 20 human-labelled run-0 notes each (80 in all).
+CONTESTANTS = ("gemini_flash", "gemini_pro", "deepseek_flash", "deepseek_flash_nothink")
+SHEET = "notes_human_80.csv"
 SEED = 20261214
 PER_MODEL = 20
 HEADER = ["case_id", "model_key", "run_idx", "overall", "comment"]
@@ -67,11 +69,11 @@ def _details(fields: dict) -> str:
 def write_review(directory: Path, cases: dict, notes: dict) -> list[NoteKey]:
     selected = sample(cases, notes)
     directory.mkdir(parents=True, exist_ok=True)
-    keys = _sheet(directory / "notes_human_60.csv", selected)
+    keys = _sheet(directory / SHEET, selected)
     lines = [
         "# Blind note review",
         "",
-        "Use the same row order in `notes_human_60.csv` (excluding the header). "
+        f"Use the same row order in `{SHEET}` (excluding the header). "
         "Tick each satisfied criterion. Enter PASS in `overall` only for four ticks, "
         "otherwise enter FAIL. Comments are optional.",
         "",

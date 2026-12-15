@@ -196,8 +196,8 @@ def test_full_grading_and_blind_sample(tmp_path):
     _, _, grades, labels = paths
     spy = Spy()
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {PRIMARY: 900, "deepseek_flash": 60}
-    with (labels / "notes_human_60.csv").open() as f:
+    assert spy.calls == {PRIMARY: 1200, "deepseek_flash": 80}
+    with (labels / "notes_human_80.csv").open() as f:
         reader = csv.DictReader(f)
         assert reader.fieldnames == HEADER
         sheet = list(reader)
@@ -226,7 +226,7 @@ def test_full_grading_and_blind_sample(tmp_path):
                 "error": None,
             }
     view = (labels / "notes_view.md").read_text()
-    assert view.count("- [ ]") == 240
+    assert view.count("- [ ]") == 320
     assert all(name not in view for name in ("SECRET", "grader_version", *CONTESTANTS))
     for i, row in enumerate(sheet, 1):
         assert f"## Note {i} — {row['case_id']}" in view
@@ -237,18 +237,18 @@ def test_full_grading_and_blind_sample(tmp_path):
 def test_interruption_resume_and_preserve_human_work(tmp_path):
     paths = inputs(tmp_path)
     _, _, grades, labels = paths
-    spy = Spy(interrupt_after=99)
+    spy = Spy(interrupt_after=129)
     with pytest.raises(RuntimeError, match="interrupted"):
         asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {PRIMARY: 90, "deepseek_flash": 9}
-    sheet = labels / "notes_human_60.csv"
+    assert spy.calls == {PRIMARY: 120, "deepseek_flash": 9}
+    sheet = labels / "notes_human_80.csv"
     view = labels / "notes_view.md"
     sheet.write_text(sheet.read_text().replace("0,,", "0,FAIL,check", 1))
     view.write_text(view.read_text().replace("[ ]", "[x]", 1))
     before = sheet.read_bytes(), view.read_bytes()
     resumed = Spy()
     asyncio.run(grade_all(resumed, *paths))
-    assert resumed.calls == {"deepseek_flash": 51}
+    assert resumed.calls == {"deepseek_flash": 71}
     assert before == (sheet.read_bytes(), view.read_bytes())
     for path in grades.glob("*.jsonl"):
         keys = list(map(key, rows(path)))
@@ -293,8 +293,8 @@ def test_cli_fake_only(tmp_path, monkeypatch):
     assert not grades.exists()
     monkeypatch.setenv("BENCH_FAKE", "1")
     assert cli.main(args) == 0
-    assert len(list(rows(grades / f"{PRIMARY}.jsonl"))) == 90
-    assert len(list(rows(grades / "deepseek_flash.jsonl"))) == 60
+    assert len(list(rows(grades / f"{PRIMARY}.jsonl"))) == 120
+    assert len(list(rows(grades / "deepseek_flash.jsonl"))) == 80
 
 
 def test_labels_only_needs_no_client_and_checks_for_changed_notes(tmp_path, monkeypatch):
@@ -322,12 +322,12 @@ def test_missing_response_has_error_and_no_raw_text_reaches_grader(tmp_path):
     path.write_text("".join(json.dumps(r) + "\n" for r in data))
     spy = Spy()
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {PRIMARY: 89, "deepseek_flash": 60}
+    assert spy.calls == {PRIMARY: 119, "deepseek_flash": 80}
     primary = list(rows(grades / f"{PRIMARY}.jsonl"))
-    assert len(primary) == 90
+    assert len(primary) == 120
     missing = next(row for row in primary if key(row) == key(data[0]))
     assert missing["overall"] == "FAIL" and missing["error"] and missing["cost_usd"] == 0
-    with (labels / "notes_human_60.csv").open() as f:
+    with (labels / "notes_human_80.csv").open() as f:
         assert key(data[0]) not in map(key, csv.DictReader(f))
 
 
@@ -339,10 +339,10 @@ def test_incomplete_run_0_defers_sampling_and_duplicate_inputs_fail(tmp_path):
     path.write_text("".join(data[1:]))
     spy = Spy()
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {PRIMARY: 89} and not labels.exists()
+    assert spy.calls == {PRIMARY: 119} and not labels.exists()
     path.write_text("".join(data))
     asyncio.run(grade_all(spy, *paths))
-    assert spy.calls == {PRIMARY: 90, "deepseek_flash": 60}
+    assert spy.calls == {PRIMARY: 120, "deepseek_flash": 80}
     path.write_text("".join(data) + data[0])
     with pytest.raises(ValueError, match="duplicate"):
         asyncio.run(grade_all(spy, *paths))
@@ -372,7 +372,7 @@ def test_grader_config_and_per_grade_temperature(tmp_path, monkeypatch, primary)
     assert cli.main(args) == 0
     calls = list(rows(tmp_path / ".fake/ledger.jsonl"))
     assert all(c["purpose"] == "grader" and c["cost_usd"] == 0 for c in calls)
-    assert Counter(call["model_key"] for call in calls) == {primary: 90, "deepseek_flash": 60}
+    assert Counter(call["model_key"] for call in calls) == {primary: 120, "deepseek_flash": 80}
     for grader in (primary, "deepseek_flash"):
         assert all(
             r["temperature_applied"] == "ignored" and r["error"] is None
@@ -382,7 +382,7 @@ def test_grader_config_and_per_grade_temperature(tmp_path, monkeypatch, primary)
             f"{r['case_id']}/{r['model_key']}/r{r['run_idx']}/{r['rubric_version']}"
             for r in rows(grades / f"{grader}.jsonl")
         }
-    with (labels / "notes_human_60.csv").open() as f:
+    with (labels / "notes_human_80.csv").open() as f:
         assert set(map(key, csv.DictReader(f))) == set(
             map(key, rows(grades / "deepseek_flash.jsonl"))
         )
@@ -396,6 +396,15 @@ def test_bad_grader_config_fails_before_calls(tmp_path, primary):
     with pytest.raises(ValueError, match="grader_key"):
         asyncio.run(grade_all(spy, *inputs(tmp_path), grader_config=config))
     assert not spy.calls
+
+
+def test_r7_sample_is_80_notes_from_four_contestants():
+    """FR-3 (r7): 20 notes per contestant, four contestants, written to notes_human_80.csv."""
+    from bench.config import load_models
+    from bench.grade.review import PER_MODEL, SHEET
+
+    assert set(CONTESTANTS) == set(load_models()) and len(CONTESTANTS) == 4
+    assert PER_MODEL * len(CONTESTANTS) == 80 and SHEET == "notes_human_80.csv"
 
 
 def test_r5_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):

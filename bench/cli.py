@@ -212,6 +212,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     concurrency=args.concurrency,
                     limit=args.limit,
                     preflight_worst_case_unmeasured=args.preflight_worst_case_unmeasured,
+                    retry_errors=args.retry_errors,
                     log=lambda line: print(line, flush=True),
                 )
             )
@@ -449,6 +450,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="budget models with no token measurements at their worst case instead of "
         "refusing them (probe runs only; S-3 keeps the refusal)",
+    )
+    r.add_argument(
+        "--retry-errors",
+        action="store_true",
+        help="move rows whose provider call failed (error set) to <model>.errors.jsonl and "
+        "call those keys again; parse failures are kept (FR-8)",
     )
     r.add_argument("--paid", action="store_true", help="required for real (paid) provider calls")
     r.add_argument("--models-config", default=str(ROOT / "config/models.yaml"))
