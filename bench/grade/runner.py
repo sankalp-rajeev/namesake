@@ -1,5 +1,6 @@
 """Grade run 0 with the configured grader and cross-grade only the human sample (FR-3, D-7)."""
 
+import asyncio
 import fcntl
 import json
 import tomllib
@@ -127,7 +128,13 @@ async def grade_all(
     labels_dir: Path,
     *,
     grader_config: Path = GRADER_CONFIG,
+    concurrency: int = 8,
 ) -> None:
+    """Grades up to ``concurrency`` notes at once (the runner's per-provider limit, NFR-2).
+    Each row is appended as soon as its grade returns, so an interruption keeps every finished
+    grade; the next call resumes with the rest. Row order in the file follows completion."""
+    if concurrency <= 0:
+        raise ValueError("concurrency must be positive")
     grader_key = load_grader_key(grader_config) if client is not None else None
     cases, notes = load_inputs(cases_path, results_dir)
     # Don't freeze the sample while S-3 is still producing run 0.
@@ -141,6 +148,7 @@ async def grade_all(
     if client is None:  # --labels-only does not reserve the ledger during S-3.
         return
     grades_dir.mkdir(parents=True, exist_ok=True)
+    sem = asyncio.Semaphore(concurrency)  # the two passes run one after the other
     for grader, keys in ((grader_key, sorted(notes)), (CROSS_GRADER, sample)):
         if not keys:
             continue
@@ -152,15 +160,29 @@ async def grade_all(
             done = completed(path, grader, fake=client.fake)
             if not done.issubset(keys):
                 raise ValueError(f"unexpected grade keys in {path}, check the input files")
-            for key in keys:
-                if key in done:
+
+            async def one(key: NoteKey, grader: str = grader) -> dict | BaseException:
+                async with sem:
+                    try:
+                        return await grade_one(client, grader, key, cases[key[0]], notes[key])
+                    except Exception as exc:  # surfaced after every other grade is written
+                        return exc
+
+            todo = [key for key in keys if key not in done]
+            failure: BaseException | None = None
+            for next_row in asyncio.as_completed([one(key) for key in todo]):
+                row = await next_row
+                if isinstance(row, BaseException):
+                    failure = failure or row
                     continue
-                row = await grade_one(client, grader, key, cases[key[0]], notes[key])
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 f.flush()
                 written += 1
                 errors += row["error"] is not None
                 cost += row["cost_usd"]
+            if failure is not None:
+                print(f"{grader} wrote {written} before stopping on: {failure!r}")
+                raise failure
         print(
             f"{grader} wrote {written}, skipped {len(keys) - written}, "
             f"errors {errors}, cost ${cost:.4f}"

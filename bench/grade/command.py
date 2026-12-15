@@ -21,6 +21,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--results-dir", type=Path, default=root / "results")
     parser.add_argument("--grades-dir", type=Path, default=root / "grades")
     parser.add_argument("--labels-dir", type=Path, default=root / "labels")
+    parser.add_argument(
+        "--concurrency", type=int, default=8, help="grades in flight at once (NFR-2 limit)"
+    )
     parser.set_defaults(func=cmd_grade)
 
 
@@ -49,6 +52,7 @@ def cmd_grade(args: argparse.Namespace) -> int:
                 args.grades_dir,
                 args.labels_dir,
                 grader_config=args.grader_config,
+                concurrency=args.concurrency,
             )
         )
 
