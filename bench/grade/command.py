@@ -5,8 +5,9 @@ import asyncio
 import sys
 from pathlib import Path
 
+from bench.client import ProviderHalted
 from bench.config import ROOT, is_fake, load_budget, load_dotenv, load_models
-from bench.grade.runner import GRADER_CONFIG, grade_all
+from bench.grade.runner import GRADER_CONFIG, grade_all, load_grader_key
 from bench.ledger import BudgetExceeded, Ledger, LedgerBusy, UnpricedModel
 
 
@@ -21,6 +22,13 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--results-dir", type=Path, default=root / "results")
     parser.add_argument("--grades-dir", type=Path, default=root / "grades")
     parser.add_argument("--labels-dir", type=Path, default=root / "labels")
+    parser.add_argument(
+        "--human-sheet",
+        type=Path,
+        default=root / "labels/notes_human_80.csv",
+        help="D-17: the graded sample must contain exactly these labelled notes (checked "
+        "before any call)",
+    )
     parser.add_argument(
         "--concurrency", type=int, default=8, help="grades in flight at once (NFR-2 limit)"
     )
@@ -53,6 +61,7 @@ def cmd_grade(args: argparse.Namespace) -> int:
                 args.labels_dir,
                 grader_config=args.grader_config,
                 concurrency=args.concurrency,
+                human_sheet=args.human_sheet if args.human_sheet.exists() else None,
             )
         )
 
@@ -62,6 +71,14 @@ def cmd_grade(args: argparse.Namespace) -> int:
             return 0
         budget = load_budget()
         models = load_models()
+        grader = load_grader_key(args.grader_config)
+        if not fake and models[grader].provider == "vertex":
+            # FM-11 / D-17: Google suspended the project; no Gemini calls of any kind.
+            print(
+                f"refusing: {grader} is a Gemini model; no Gemini calls (FM-11, D-17)",
+                file=sys.stderr,
+            )
+            return 2
         if not fake:
             if any(spec.max_output_tokens != 16384 for spec in models.values()):
                 raise ValueError("paid grading requires r5 max_output_tokens (16384)")
@@ -69,6 +86,9 @@ def cmd_grade(args: argparse.Namespace) -> int:
         ledger_path = ROOT / ".fake/ledger.jsonl" if fake else budget.ledger_path
         with Ledger(ledger_path, budget.caps) as ledger:
             run(Client(models, ledger, fake=fake))
+    except ProviderHalted as exc:
+        print(f"bench grade: HALTED (FM-11): {exc}", file=sys.stderr)
+        return 4
     except BudgetExceeded as exc:
         print(f"bench grade: {exc}", file=sys.stderr)
         return 3

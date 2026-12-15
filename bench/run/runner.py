@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bench.client import Client
+from bench.client import Client, ProviderHalted
 from bench.ledger import BudgetExceeded, estimate_input_tokens, max_output_tokens
 from bench.run.preflight import preflight
 from bench.run.prompt import PROMPT_VERSION, build_prompt
@@ -108,6 +108,7 @@ class RunSummary:
     parse_failures: int = 0
     cost_usd: float = 0.0
     budget_exceeded: str | None = None
+    halted: str | None = None  # FM-11: the first suspension / permission-denied response
     by_model: dict[str, int] = field(default_factory=dict)
 
 
@@ -256,6 +257,15 @@ async def run_all(
                 if not stop.is_set():
                     summary.budget_exceeded = str(exc)
                     log(f"BudgetExceeded: {exc}. Stopping; written rows are kept.")
+                stop.set()
+                return
+            except ProviderHalted as exc:
+                # FM-11: no row for this key (it stays undone); every other worker stops too.
+                if summary.halted is None:
+                    summary.halted = str(exc)
+                    log(
+                        f"HALTED (provider suspension / permission denied): {exc}. No further calls."
+                    )
                 stop.set()
                 return
             row = {

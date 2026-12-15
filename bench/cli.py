@@ -230,6 +230,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         "ledger totals after: "
         + ", ".join(f"{b} ${v:.4f} / cap ${budget.caps[b]:.2f}" for b, v in after.items())
     )
+    if summary.halted:
+        print(f"HALTED (FM-11): {summary.halted}", file=sys.stderr)
+        return 4
     if summary.budget_exceeded:
         print(f"STOPPED: {BudgetExceeded.__name__}: {summary.budget_exceeded}", file=sys.stderr)
         return 3

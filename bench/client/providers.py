@@ -32,6 +32,21 @@ class PermanentError(Exception):
     """Not retryable: 4xx other than 408/429, auth, bad request."""
 
 
+class ProviderSuspended(PermanentError):
+    """A 403, or a response saying the project or account is suspended / permission denied
+    (FM-11). The client stops every remaining call of the process on the first one (V-16)."""
+
+
+def is_suspension(code: int | None, message: str) -> bool:
+    text = (message or "").lower()
+    return (
+        code == 403
+        or "suspended" in text
+        or "permission_denied" in text
+        or ("permission denied" in text)
+    )
+
+
 @dataclass
 class ProviderResponse:
     text: str
@@ -117,6 +132,8 @@ class VertexProvider:
         except errors.UnknownApiResponseError as exc:  # 200 with an unreadable body: billed
             raise TransientError(f"vertex unreadable response: {exc}", billed=True) from exc
         except errors.APIError as exc:
+            if is_suspension(getattr(exc, "code", None), str(exc)):
+                raise ProviderSuspended(f"vertex {getattr(exc, 'code', '?')}: {exc}") from exc
             if _retryable_status(getattr(exc, "code", None)):
                 raise TransientError(f"vertex {exc.code}: {exc.message}") from exc
             raise PermanentError(f"vertex {getattr(exc, 'code', '?')}: {exc}") from exc
@@ -200,6 +217,8 @@ class DeepSeekProvider:
         except (openai.APITimeoutError, openai.APIConnectionError) as exc:
             raise TransientError(f"deepseek: {exc!r}", billed=True) from exc
         except openai.APIStatusError as exc:
+            if is_suspension(exc.status_code, f"{exc.message} {exc.body}"):
+                raise ProviderSuspended(f"deepseek {exc.status_code}: {exc.message}") from exc
             if _retryable_status(exc.status_code):
                 raise TransientError(f"deepseek {exc.status_code}: {exc.message}") from exc
             raise PermanentError(f"deepseek {exc.status_code}: {exc.message}") from exc
@@ -235,7 +254,8 @@ class FakeProvider:
     """Deterministic, offline, $0 (BENCH_FAKE=1). Sees only the prompt, like a real model.
 
     ``script`` (tests only) maps a model key to a list of behaviours consumed one per call:
-    "ok", "transient", "permanent", "hang" (sleeps past the timeout), "garbage".
+    "ok", "transient", "permanent", "suspended" (403), "hang" (sleeps past the timeout),
+    "garbage".
     """
 
     def __init__(self, script: dict[str, list[str]] | None = None, hang_s: float = 3600):
@@ -250,6 +270,8 @@ class FakeProvider:
             raise TransientError("fake 503")
         if behaviour == "permanent":
             raise PermanentError("fake 400")
+        if behaviour == "suspended":
+            raise ProviderSuspended("fake 403: Consumer 'projects/0' has been suspended.")
         if behaviour == "hang":
             await asyncio.sleep(self.hang_s)
         if "after" in (schema or {}).get("properties", {}):  # prose request: neutral context
