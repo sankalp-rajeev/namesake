@@ -56,6 +56,32 @@ def repair_tail(path: Path) -> bool:
     return True
 
 
+def archive_error_rows(path: Path, prompt_version: str) -> int:
+    """Move rows whose provider call failed (`error` set, after FR-6's retries) at
+    ``prompt_version`` out of ``path`` into ``<model>.errors.jsonl`` (appended, kept as
+    evidence), so the next resume re-plans exactly those keys. Parse failures (FR-8) are model
+    answers and stay. The ledger rows of the failed attempts are untouched. Returns the count."""
+    rows = load_rows(path)
+    failed = [r for r in rows if r.get("error") and r["prompt_version"] == prompt_version]
+    if not failed:
+        return 0
+    archive = path.with_name(path.stem + ".errors.jsonl")
+    with archive.open("a", encoding="utf-8") as f:
+        for r in failed:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    keep = [r for r in rows if not (r.get("error") and r["prompt_version"] == prompt_version)]
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        for r in keep:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    tmp.replace(path)
+    return len(failed)
+
+
 def load_rows(path: Path) -> list[dict]:
     """Rows of a results file. A truncated final line (crash mid-append) is ignored."""
     if not path.exists():
@@ -97,6 +123,7 @@ async def run_all(
     temperature: float | None = None,
     log: Callable[[str], None] = print,
     preflight_worst_case_unmeasured: bool = False,
+    retry_errors: bool = False,
 ) -> RunSummary:
     start = time.monotonic()
     if runs <= 0 or concurrency <= 0 or (limit is not None and limit < 0):
@@ -131,6 +158,8 @@ async def run_all(
         path = out_dir / f"{mk}.jsonl"
         if repair_tail(path):
             log(f"repaired a truncated last line in {path}")
+        if retry_errors and (moved := archive_error_rows(path, PROMPT_VERSION)):
+            log(f"retry-errors: moved {moved} error rows of {mk} to {path.stem}.errors.jsonl")
         for row in load_rows(path):
             if not client.fake and str(row.get("model_version") or "").startswith("fake:"):
                 raise ValueError(

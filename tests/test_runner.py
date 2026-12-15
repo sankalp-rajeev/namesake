@@ -321,3 +321,36 @@ def test_resume_refuses_duplicate_rows_or_changed_settings(tmp_path):
     path.write_text(json.dumps(row) + "\n")
     with pytest.raises(ValueError, match="generation settings"):
         go(tmp_path, cases, runs=2)
+
+
+def test_retry_errors_reruns_only_failed_keys_and_archives_them(tmp_path):
+    """Step 4 of S-3: resume skips error rows; --retry-errors calls exactly those keys again."""
+    from bench.config import load_models
+    from bench.run.runner import load_rows
+
+    models = {k: v for k, v in load_models().items() if k == "deepseek_flash"}
+    cases = [b.case for b in generate(4)]
+    out = tmp_path / "res"
+    with Ledger(tmp_path / "l.jsonl", {"google": 1, "deepseek": 1}) as ledger:
+        failing = FakeProvider(script={"deepseek_flash": ["permanent", "ok", "ok", "garbage"]})
+        client = Client(models, ledger, fake=True, providers={"fake": failing})
+        first = asyncio.run(run_all(cases, ["deepseek_flash"], 1, client, out, concurrency=1))
+        rows = load_rows(out / "deepseek_flash.jsonl")
+        assert first.errors == 1 and sum(bool(r["error"]) for r in rows) == 1
+        assert sum(bool(r["parse_error"]) for r in rows) == 1
+        # A plain resume does not retry the error row.
+        again = asyncio.run(run_all(cases, ["deepseek_flash"], 1, client, out, concurrency=1))
+        assert again.planned == 0
+        ok = FakeProvider()
+        client = Client(models, ledger, fake=True, providers={"fake": ok})
+        retried = asyncio.run(
+            run_all(cases, ["deepseek_flash"], 1, client, out, concurrency=1, retry_errors=True)
+        )
+    assert retried.planned == 1 and len(ok.calls) == 1
+    rows = load_rows(out / "deepseek_flash.jsonl")
+    keys = [(r["case_id"], r["run_idx"]) for r in rows]
+    assert len(rows) == 4 and len(set(keys)) == 4
+    assert not any(r["error"] for r in rows)
+    assert sum(bool(r["parse_error"]) for r in rows) == 1  # the parse failure is kept (FR-8)
+    archived = load_rows(out / "deepseek_flash.errors.jsonl")
+    assert len(archived) == 1 and archived[0]["error"]
