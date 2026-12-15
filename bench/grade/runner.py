@@ -1,4 +1,4 @@
-"""Grade run 0 with the configured grader and cross-grade only the human sample (FR-3, D-7)."""
+"""Grade run 0 with the configured grader and cross-grade only the human sample."""
 
 import asyncio
 import csv
@@ -28,7 +28,7 @@ EFFECTIVE_TEMPERATURE = {
 
 
 def load_grader_config(path: Path) -> tuple[str, int | None]:
-    """(grader_key, sample_per_decision). With sample_per_decision set (r8 D-17) the grader
+    """(grader_key, sample_per_decision). With sample_per_decision set, the grader
     scores a stratified sample and there is no cross-grader; deepseek_flash is only valid so."""
     with path.open("rb") as f:
         cfg = tomllib.load(f)
@@ -56,7 +56,7 @@ def human_keys(path: Path) -> list[NoteKey]:
 def d17_sample(
     cases: dict, notes: dict[NoteKey, dict | None], human: list[NoteKey], per_decision: int
 ) -> list[NoteKey]:
-    """r8 D-17: per contestant, per_decision true-ESCALATE and per_decision true-CLEAR run-0
+    """Per contestant, per_decision true-ESCALATE and per_decision true-CLEAR run-0
     notes, seeded, always containing the human-labelled notes. Unparsed answers are eligible
     (they score FAIL with no call)."""
     rng = random.Random(f"{SEED}:d17")
@@ -176,7 +176,7 @@ async def grade_all(
     concurrency: int = 8,
     human_sheet: Path | None = None,
 ) -> None:
-    """Grades up to ``concurrency`` notes at once (the runner's per-provider limit, NFR-2).
+    """Grades up to ``concurrency`` notes at once (the runner's per-provider limit).
     Each row is appended as soon as its grade returns, so an interruption keeps every finished
     grade; the next call resumes with the rest. Row order in the file follows completion."""
     if concurrency <= 0:
@@ -185,7 +185,7 @@ async def grade_all(
         load_grader_config(grader_config) if client is not None else (None, None)
     )
     cases, notes = load_inputs(cases_path, results_dir)
-    # Don't freeze the sample while S-3 is still producing run 0.
+    # Don't freeze the sample while the full run is still producing run 0.
     if len(cases) >= PER_MODEL and len(notes) == len(cases) * len(CONTESTANTS):
         sample = write_review(labels_dir, cases, notes)
     else:
@@ -193,9 +193,9 @@ async def grade_all(
         if client is None:
             raise ValueError("need complete run 0 with at least 20 notes per contestant")
         print("Insufficient run-0 data. Deferring the human sheet and cross-grading.")
-    if client is None:  # --labels-only does not reserve the ledger during S-3.
+    if client is None:  # --labels-only does not reserve the ledger during the full run.
         return
-    if per_decision is not None:  # r8 D-17: one grader, a sample containing the human notes
+    if per_decision is not None:  # one grader, a sample containing the human notes
         if not sample:
             raise ValueError("D-17 grading needs the complete run 0 and the human sample")
         if human_sheet is not None and set(human_keys(human_sheet)) != set(sample):
@@ -220,7 +220,7 @@ async def grade_all(
             async def one(key: NoteKey, grader: str = grader) -> dict | BaseException:
                 async with sem:
                     halted = getattr(client, "halted", None)
-                    if halted is not None:  # FM-11: no further calls of any kind
+                    if halted is not None:  # provider suspended: no further calls of any kind
                         return ProviderHalted(halted)
                     try:
                         return await grade_one(client, grader, key, cases[key[0]], notes[key])

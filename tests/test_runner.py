@@ -1,4 +1,4 @@
-"""Runner: one row per key, resume without duplicates (FR-7), row contract (§5.5)."""
+"""Runner: one row per key, resume without duplicates, result-row contract."""
 
 import asyncio
 import json
@@ -219,7 +219,7 @@ def test_provider_limits_even_in_fake_mode(tmp_path):
         client = Client(models, ledger, fake=True, providers={"fake": Measured()})
         summary = asyncio.run(run_all(cases, list(models), 2, client, tmp_path / "res"))
     assert peaks == {"vertex": 8, "deepseek": 8}
-    assert summary.written == 80 and summary.errors == 0  # 4 contestants (r7) x 10 cases x 2 runs
+    assert summary.written == 80 and summary.errors == 0  # 4 contestants x 10 cases x 2 runs
     assert len(prompts) == 10 and all(len(p) == 1 for p in prompts.values())
 
 
@@ -230,7 +230,7 @@ def test_preflight_uses_measured_tokens_for_remaining_spend(tmp_path):
     cases = [b.case for b in generate(30)]
     provider = FakeProvider()
     path = tmp_path / "ledger.jsonl"
-    # The outstanding cost alone exceeds $1 at S-1's Argon mean.
+    # The outstanding cost alone exceeds $1 at the Argon mean from the first 30-case run.
     path.write_text(json.dumps({"bucket": "google", "cost_usd": 54.0}) + "\n")
     with Ledger(path, {"google": 55}) as ledger:
         client = Client(models, ledger, fake=True, providers={"fake": provider})
@@ -274,7 +274,8 @@ def test_preflight_prefers_hardened_measurements_and_logs_source(tmp_path, monke
                 )
             )
 
-        # S-1 fits with one worst-case hold. The same keys exceed the cap on V-14.
+        # The 30-case run's measurements fit with one worst-case hold; the same keys exceed the
+        # cap with the hardened calibration-run measurements.
         assert run("fallback").written == 5
         assert any("S-1" in line and str(s1) in line for line in logs)
         assert any("projection google: $0.0500" in line for line in logs)
@@ -326,7 +327,7 @@ def test_resume_refuses_duplicate_rows_or_changed_settings(tmp_path):
 
 
 def test_retry_errors_reruns_only_failed_keys_and_archives_them(tmp_path):
-    """Step 4 of S-3: resume skips error rows; --retry-errors calls exactly those keys again."""
+    """Error retry: resume skips error rows; --retry-errors calls exactly those keys again."""
     from bench.config import load_models
     from bench.run.runner import load_rows
 
@@ -353,6 +354,6 @@ def test_retry_errors_reruns_only_failed_keys_and_archives_them(tmp_path):
     keys = [(r["case_id"], r["run_idx"]) for r in rows]
     assert len(rows) == 4 and len(set(keys)) == 4
     assert not any(r["error"] for r in rows)
-    assert sum(bool(r["parse_error"]) for r in rows) == 1  # the parse failure is kept (FR-8)
+    assert sum(bool(r["parse_error"]) for r in rows) == 1  # the parse failure is kept
     archived = load_rows(out / "deepseek_flash.errors.jsonl")
     assert len(archived) == 1 and archived[0]["error"]

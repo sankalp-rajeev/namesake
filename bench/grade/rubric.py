@@ -1,4 +1,4 @@
-"""Shared r1 criteria for the human review and both model graders (FR-3)."""
+"""Shared r1 criteria for the human review and both model graders."""
 
 RUBRIC_VERSION = "r1"
 CRITERIA = {

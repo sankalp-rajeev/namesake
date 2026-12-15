@@ -1,6 +1,6 @@
-"""V-16 / FM-11. A fake provider answers 403 "suspended" on the 3rd call at concurrency 8: the
-process stops once the in-flight calls return, makes no further call, records the failure once
-and exits non-zero. Same for the runner and the grader. Offline, $0."""
+"""Provider suspension. A fake provider answers 403 "suspended" on the 3rd call at concurrency
+8: the process stops once the in-flight calls return, makes no further call, records the failure
+once and exits non-zero. Same for the runner and the grader. Offline, $0."""
 
 import asyncio
 import json
@@ -162,7 +162,8 @@ def test_bench_grade_exits_non_zero_on_a_suspension(tmp_path, monkeypatch):
 
 
 def test_paid_grading_refuses_any_gemini_grader(tmp_path, monkeypatch, capsys):
-    """D-17 / FM-11: no Gemini calls of any kind, checked before the ledger is opened."""
+    """Google suspended the project during grading, so paid grading makes no Gemini calls of
+    any kind; this is checked before the ledger is opened."""
     monkeypatch.delenv("BENCH_FAKE", raising=False)
     code = cli.main(
         ["grade", "--paid", "--grader-config", str(ROOT / "tests/fixtures/grader_r7.toml")]

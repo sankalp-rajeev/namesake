@@ -1,4 +1,4 @@
-"""V-9: known-answer tests for the S-5 statistics (PRD §9.3), plus stats-module invariants."""
+"""Known-answer tests for the report statistics, plus stats-module invariants."""
 
 import numpy as np
 import pytest
@@ -8,7 +8,7 @@ from bench.analysis import stats
 from bench.analysis.metrics import tally
 from tests.analysis_fixtures import make_case, make_result
 
-# ------------------------------------------------------------------ V-9 known answers
+# ------------------------------------------------------------------ known answers
 
 
 def test_cluster_bootstrap_matches_wilson_for_identical_runs():

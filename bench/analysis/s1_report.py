@@ -1,8 +1,10 @@
-"""Minimal S-1 report (PRD §9.1): accuracy, parse failures, tokens and cost per call,
-extrapolated full-run cost against the caps, and the D-9 rule outcome.
+"""Minimal report for the first small end-to-end run: accuracy, parse failures, tokens and
+cost per call, extrapolated full-run cost against the caps, and the difficulty-calibration
+rule outcome.
 
 Computed only from committed files (cases JSONL, results JSONL, config), with no clock or
-randomness, so reruns are byte-identical. The full FR-4 report (bootstrap CIs etc.) is S-5.
+randomness, so reruns are byte-identical. The full report (case-clustered bootstrap CIs etc.)
+is built by bench/analysis/report.py.
 """
 
 from __future__ import annotations
@@ -18,12 +20,12 @@ from bench.ledger import estimate_input_tokens, max_output_tokens
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.run.runner import load_rows
 
-FULL_RUNS, FULL_CASES = 3, 300  # PRD FR-2 (r6, D-15: 3 runs per case)
-GRADER_KEY, CROSS_GRADER_KEY = "gemini_flash", "deepseek_flash"  # D-7 (r5: gemini_flash grades)
-GRADED_NOTES, CROSS_GRADED_NOTES = 900, 60  # FR-3
-PROSE_ARTICLES_EST = 600  # S-2: ~2 articles per case x 300 cases
-PROSE_ATTEMPTS_EST, PROSE_ATTEMPTS_MAX = 1.5, 4  # FR-9: up to 3 retries per article
-CONCURRENCY = 8  # NFR-2, per provider: in-flight reservations the ledger must hold
+FULL_RUNS, FULL_CASES = 3, 300  # full design: 3 runs per case over 300 cases
+GRADER_KEY, CROSS_GRADER_KEY = "gemini_flash", "deepseek_flash"  # grader, cross-grader
+GRADED_NOTES, CROSS_GRADED_NOTES = 900, 60  # notes graded, notes cross-graded
+PROSE_ARTICLES_EST = 600  # LLM article prose: ~2 articles per case x 300 cases
+PROSE_ATTEMPTS_EST, PROSE_ATTEMPTS_MAX = 1.5, 4  # prose generator: up to 3 retries per article
+CONCURRENCY = 8  # calls in flight per provider: reservations the ledger must hold
 
 
 def wilson(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
@@ -175,7 +177,7 @@ def projection_options(
     reserve: dict[str, float],
     model_keys: list[str],
 ) -> str:
-    """Owner-requested S-3 + grading projections (decision for PRD r5), from measured tokens."""
+    """Full-run and grading cost projections under alternative setups, from measured tokens."""
     need = {"gemini_flash", "gemini_pro", "deepseek_flash"}
     if not need <= set(model_keys):
         return ""
@@ -258,7 +260,7 @@ def _correct_by_case(rows: list[dict], truth: dict[str, dict], prompt_version: s
 def factor_table(
     cases: list[dict], results_dir: Path, model_keys: list[str], prompt_version: str
 ) -> str:
-    """Decision accuracy per factor level and model (V-14 'per-factor accuracy listed')."""
+    """Decision accuracy per factor level and model, listed for the calibration gate."""
     truth = {c["case_id"]: c["truth"] for c in cases}
     correct = {
         mk: _correct_by_case(load_rows(results_dir / f"{mk}.jsonl"), truth, prompt_version)

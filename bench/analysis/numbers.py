@@ -1,7 +1,7 @@
 """report/writeup_numbers.md: every number the write-up and the data card may quote.
 
 Built from the results dict (so from report/results.json) with the same ``fmt`` functions
-as results.md, so each line shows a number exactly as it may appear in prose. S-6's
+as results.md, so each line shows a number exactly as it may appear in prose. The
 write-up check (`bench publish --check-writeup`) allows a number in docs/writeup.md only if
 it appears here or in results.md.
 """

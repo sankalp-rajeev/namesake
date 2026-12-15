@@ -1,5 +1,6 @@
-"""Regression tests for the S-5 review findings: version pinning, incomplete runs, the
-provisional / not-validated kappa states, FM-6 flags, hostile inputs, and managed files."""
+"""Regression tests for analysis review findings: version pinning, incomplete runs, the
+provisional / not-validated kappa states, grader-bias flags, hostile inputs, and managed
+files."""
 
 import json
 import os
@@ -40,7 +41,7 @@ def test_rows_at_the_pinned_prompt_version_win_over_earlier_appended_ones(tmp_pa
     def rows(cases):
         old = [make_result(c, "gemini_flash", 0, "CLEAR", prompt_version="p1") for c in cases]
         new = [make_result(c, "gemini_flash", 0, "ESCALATE", prompt_version="p2") for c in cases]
-        return old + new  # S-1 appends new-version rows after the old ones
+        return old + new  # the first calibration run appended new-version rows after old ones
 
     _one_model_world(tmp_path, rows)
     cfg = config(tmp_path, contestants=("gemini_flash",), prompt_version="p2")
@@ -476,7 +477,7 @@ def test_paired_ci_is_narrower_than_an_unpaired_one_on_noisy_data():
     assert a.est is not None and b.est is not None
 
 
-# ------------------------------------------------------------------ PRD r5 additions
+# ------------------------------------------------------------------ added fields and factor sets
 
 
 def test_truncated_responses_count_as_parse_failures(tmp_path):
@@ -539,7 +540,7 @@ def test_all_correct_accuracy_gets_a_zero_width_mark_and_a_wilson_reference(tmp_
     m = _results(cfg)["models"]["gemini_flash"]
     ref = m["accuracy_wilson_reference"]
     assert (ref["k"], ref["n"]) == (30, 30)
-    assert ref["lo"] == pytest.approx(0.8865, abs=1e-3) and ref["hi"] == 1.0  # S-1: 88.6%–100%
+    assert ref["lo"] == pytest.approx(0.8865, abs=1e-3) and ref["hi"] == 1.0  # 30/30: 88.6%–100%
     md = report.build(cfg)["results.md"].decode()
     assert "100.0% (zero-width CI†)" in md
     assert "gemini_flash 30/30 cases: 88.6%–100.0%" in md

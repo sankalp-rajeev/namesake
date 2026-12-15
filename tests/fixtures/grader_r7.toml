@@ -1,4 +1,4 @@
-# PRD r5-r7 D-7 (superseded by r8 D-17): gemini_flash grades every run-0 note and
+# Earlier grading setup, since replaced: gemini_flash grades every run-0 note and
 # deepseek_flash cross-grades the human sample. Kept for the offline tests only; paid
-# grading refuses any Gemini grader (FM-11: Google suspended the project on 2026-12-14).
+# grading refuses any Gemini grader (Google suspended the project on 2026-12-14).
 grader_key = "gemini_flash"

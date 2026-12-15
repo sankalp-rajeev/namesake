@@ -1,8 +1,8 @@
-"""Article prose: template text (S-1; the FR-9 fallback) and the FR-9 validator.
+"""Article prose: template text (the fallback when LLM prose fails) and the prose validator.
 
 Every identifier the labeler saw is printed, and nothing else that could identify a person:
 no extra ages, numbers, places, nationalities or other forms of the customer's name.
-``check_article`` enforces that for template and LLM prose alike (FM-3).
+``check_article`` enforces that for template and LLM prose alike, so text and label cannot disagree.
 """
 
 from __future__ import annotations
@@ -300,7 +300,7 @@ def render_template(draft, rng: random.Random) -> tuple[str, str]:
 
 # ----------------------------------------------------------------------------- validator
 #
-# FR-9 / FM-3. LLM prose may only restate the fact sheet (the template article). The checks:
+# LLM prose may only restate the fact sheet (the template article). The checks:
 #   1. the identity clause ("Name, 50, of Gdansk, Poland,") appears verbatim exactly once, so
 #      every identifier is attached to the right person and stated once;
 #   2. outside that clause: no digit, place, nationality, age wording, time wording, title or
@@ -432,7 +432,7 @@ _SUBJECT = "SUBJECTCLAUSE"
 def check_article(
     evidence: dict, draft, customer_name: str, fact_sheet: str | None = None
 ) -> list[str]:
-    """FR-9 / FM-3 validator. [] means the text states exactly the labeled facts.
+    """Prose validator. [] means the text states exactly the labeled facts.
 
     ``fact_sheet`` is the text whose words the article may use; by default the template text
     for this draft (which itself passes trivially).
@@ -545,13 +545,13 @@ def check_article(
 
 # ----------------------------------------------------------------------------- LLM context
 #
-# Design (S-2 review round 2): the LLM does NOT paraphrase the fact sentences. A token-level
+# Design (review round 2): the LLM does NOT paraphrase the fact sentences. A token-level
 # validator cannot secure free paraphrase (the round-2 red team got 662/750 label-changing
 # rewrites past an allowlist validator, while 43% of honest rewrites were rejected). Instead
 # the template headline and fact sentences are kept verbatim and the LLM writes 1-3 neutral
 # background sentences around them, using ONLY NEUTRAL_VOCAB. That vocabulary has no names,
 # places, numbers, time words, or event / outcome / role / legal / truth words, so the added
-# sentences cannot state or change a fact about anyone: label/text agreement (FM-3) holds by
+# sentences cannot state or change a fact about anyone: label/text agreement holds by
 # construction.
 
 NEUTRAL_VOCAB: frozenset[str] = frozenset(

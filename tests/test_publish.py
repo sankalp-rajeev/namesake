@@ -1,4 +1,4 @@
-"""S-6: stratified sample, data card, dry-run safety, push gating, write-up number check."""
+"""Publishing: stratified sample, data card, dry-run safety, push gating, write-up number check."""
 
 import json
 import random
@@ -219,7 +219,7 @@ def test_cases_changed_after_the_report_are_refused(world):
         pub.build(cfg)
 
 
-# ------------------------------------------------------------------ V-4 tied to the case file
+# ----------------------------------------------------------------- hand-check tied to the case file
 
 
 def test_handcheck_must_list_real_distinct_current_cases(world):

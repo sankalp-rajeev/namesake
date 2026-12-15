@@ -1,8 +1,8 @@
-"""Fictional building blocks for cases (D-3): composite names, places, outlets, companies.
+"""Fictional building blocks for cases: composite names, places, outlets, companies.
 
 Names are composites of a given name and a surname drawn independently, so no case is
-about a specific real person. Outlets and companies are invented. S-2 adds the OFAC SDN
-collision check (FM-9).
+about a specific real person. Outlets and companies are invented. Generated names are also
+checked for collisions with the OFAC SDN list (bench/gen/sdn.py).
 """
 
 from __future__ import annotations
@@ -87,8 +87,8 @@ REGIONS: tuple[Region, ...] = (
     ),
 )
 
-# Composite names that would belong to a well-known real person; never generated (D-3, FM-9).
-# S-2 adds the OFAC SDN check on top of this.
+# Composite names that would belong to a well-known real person; never generated, so no case
+# reads as being about a real person. The OFAC SDN check runs on top of this.
 WELL_KNOWN_DENYLIST: frozenset[str] = frozenset(
     {
         "Imran Khan",

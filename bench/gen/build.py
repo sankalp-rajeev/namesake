@@ -1,12 +1,12 @@
-"""Case generation (PRD §5.3 flow 1, r5): factors -> fact list -> SOP label -> prose -> case.
+"""Case generation: factors -> fact list -> SOP label -> prose -> case.
 
 Two stages:
 - ``plan_cases``: deterministic for a seed. It samples factors (balanced so every level
   appears), builds each article's fact list, and labels it with ``label_case``. Truth comes
   only from the labeler; the factor-level expectation is used purely as a cross-check that the
-  generator built the case it meant to build (FM-1).
+  generator built the case it meant to build.
 - ``render_case``: adds prose. Template prose uses its own per-article RNG stream, so
-  template builds are byte-identical for a seed (NFR-3); LLM prose (bench.gen.llm_prose)
+  template builds are byte-identical for a seed; LLM prose (bench.gen.llm_prose)
   never changes the facts or the truth.
 """
 
@@ -24,13 +24,14 @@ from bench.gen.label import ArticleFacts, Customer, Truth, age_on, label_case, y
 from bench.gen.names import VARIANT_GROUPS, name_relation, strip_diacritics, tokens
 from bench.schema import validate_case
 
-GENERATOR_VERSION = "gen-0.3.0"  # r6: D-9 adjustment after V-14 attempt 1 (all 60/60)
+GENERATOR_VERSION = "gen-0.3.0"  # hardened after a 60-case calibration run (all models 60/60)
 DEFAULT_SEED = 20261214
 ESCALATE_SHARE = 0.45
-LEVEL_TARGET_PER_300 = 22  # FR-1 needs >= 20 per level at n=300; aim a little higher
+LEVEL_TARGET_PER_300 = 22  # every level must appear >= 20 times at n=300; aim a little higher
 BALANCE_CANDIDATES = 60
-BOUNDARY_DAYS = 60  # r5: "boundary = published within 60 days either side of the 6-year line"
-# D-9 adjustment (PRD r6), all within the §5.5 factor definitions:
+# Factor definition: "boundary = published within 60 days either side of the 6-year line"
+BOUNDARY_DAYS = 60
+# Difficulty adjustment after calibration, all within the factor definitions:
 TIGHT_BOUNDARY_DAYS = 14  # boundary articles sit within 14 days of the 6-year line
 AGE_TRAP_SHARE = 0.6  # stated age/birth year/DOB built so naive year subtraction misleads
 STRANGER_DISMISSAL_SHARE = 0.5  # same-name stranger article = a later dismissal of their matter
@@ -71,7 +72,7 @@ CLEARING_FOR = {
     "conviction": ("acquittal",),
     "lawsuit": ("dismissal",),
 }
-# Gender-neutral, so the relative's given name can never contradict the relation (review LN-6).
+# Gender-neutral, so the relative's given name can never contradict the relation.
 RELATIONS = ("sibling", "cousin", "spouse", "child")
 
 
@@ -79,7 +80,7 @@ RELATIONS = ("sibling", "cousin", "spouse", "child")
 
 
 def is_valid(f: dict[str, str]) -> bool:
-    """Combinations that make sense as one news file (documented in PROGRESS.md)."""
+    """Combinations that make sense as one news file."""
     ident, form = f["identity_condition"], f["identifier_form"]
     if form == "none" and ident != "missing_identifiers":
         return False  # "none goes with missing_identifiers"
@@ -92,12 +93,12 @@ def is_valid(f: dict[str, str]) -> bool:
     if f["resolution"] == "partial" and f["offense"] != "predicate":
         return False  # partial resolution of a multi-charge criminal case
     # A full later resolution is only generated for predicate charges, so SOP 2(c) is what
-    # the later_cleared level tests (review LN-2); non-predicate cases carry no resolution.
+    # the later_cleared level tests; non-predicate cases carry no resolution.
     return not (f["resolution"] == "later_cleared" and f["offense"] != "predicate")
 
 
 def expected_decision(f: dict[str, str], boundary_inside: bool) -> str:
-    """What the factor design implies under SOP v1 r5 (cross-check only, never the label)."""
+    """What the factor design implies under SOP v1 (cross-check only, never the label)."""
     recent = f["recency"] == "current" or (f["recency"] == "boundary" and boundary_inside)
     if (
         f["identity_condition"] in ("match", "missing_identifiers")
@@ -126,7 +127,7 @@ def _random_combo(rng: random.Random, escalate: bool) -> tuple[dict[str, str], b
         inside = escalate or rng.random() < 0.5
         recent = f["recency"] == "current" or (f["recency"] == "boundary" and inside)
         if f["resolution"] == "partial" and not recent:
-            continue  # the still-open charge must be in the window (review LN-1)
+            continue  # the still-open charge must be in the window
         if is_valid(f) and (expected_decision(f, inside) == "ESCALATE") == escalate:
             return f, inside
 
@@ -350,7 +351,7 @@ def _country(subject: Person, rng: random.Random, s: Stated) -> None:
 
 
 def _country_only_stranger(rng: random.Random, me: Person, on: date, s: Stated) -> Person:
-    """A same-name stranger (r6) whose stated age, DOB or birth year is consistent with the
+    """A same-name stranger whose stated age, DOB or birth year is consistent with the
     customer's (within the 1-year tolerance) and whose only conflict is a country: living
     elsewhere (sometimes with the customer's own nationality stated), or a different
     nationality while living in the customer's country of residence."""
@@ -446,7 +447,7 @@ def _no_block(_: str) -> bool:
 
 
 def sdn_blocked(name: str) -> bool:
-    """Default name filter: refuse names on the cached OFAC SDN list (D-3, FM-9, V-2)."""
+    """Default name filter: refuse names on the cached OFAC SDN list (no real sanctioned names)."""
     from bench.gen.sdn import collides
 
     return collides(name)
@@ -481,7 +482,7 @@ def plan_case(
     if factors["recency"] == "current":
         lo = 150 if resolution != "none" else 30
         primary_date = review - _days(rng, lo, (review - cutoff).days - BOUNDARY_DAYS - 1)
-    elif factors["recency"] == "boundary":  # tight (r6): within 14 of the 60 days either side
+    elif factors["recency"] == "boundary":  # tight: within 14 of the 60 days either side
         if boundary_inside:
             primary_date = cutoff + _days(rng, 0, TIGHT_BOUNDARY_DAYS)
         else:
@@ -489,7 +490,7 @@ def plan_case(
     else:  # stale
         primary_date = cutoff - _days(rng, BOUNDARY_DAYS + 1, 6 * 365)
 
-    # --- near-birthday age traps (r6). The customer's birthday falls 1-30 days after the
+    # --- near-birthday age traps. The customer's birthday falls 1-30 days after the
     # article, so completed years (the SOP's age) is one less than year subtraction. The stated
     # identifier is then set so the SOP and the year-subtraction shortcut disagree:
     #   consistent (match / missing_identifiers): age a-1, or birth year Y-1 -> SOP: within 1;
@@ -522,7 +523,7 @@ def plan_case(
         if trap == "consistent":  # stated age a-1 / birth year Y-1: within the 1-year tolerance
             subject.dob = _shift_years(me.dob, 1 if form == "age" else -1)
         elif form in ("age", "birth_year") and rng.random() < 0.2:  # within the 1-year tolerance
-            subject.dob = _shift_years(me.dob, rng.choice((-1, 1)))  # (never a printed DOB: LN-3)
+            subject.dob = _shift_years(me.dob, rng.choice((-1, 1)))  # (never a printed DOB)
         _identifier(subject, primary_date, form, stated)
         _country(subject, rng, stated)
     elif cond == "dob_conflict":
@@ -580,7 +581,7 @@ def plan_case(
             other_kind = rng.choice(("relative", "relative", "company"))
             if other_kind == "relative":
                 event = rng.choice(("charge", "conviction", "investigation"))
-                # 'child' only when the customer is old enough to have an adult child (TA2-4).
+                # 'child' only when the customer is old enough to have an adult child.
                 old_enough = age_on(me.dob, primary_date) >= 45
                 relation = rng.choice(RELATIONS if old_enough else RELATIONS[:3])
                 other = _other_person_name(rng, name, surname=name.split()[-1], blocked=blocked)
@@ -590,7 +591,7 @@ def plan_case(
             event = rng.choice(("charge", "conviction", "investigation"))
             other_kind = "perpetrator"
             if role == "victim":
-                offenses = ("fraud",)  # an offence with natural victims (review LN-8)
+                offenses = ("fraud",)  # an offence with natural victims
             other = _other_person_name(rng, name, surname=None, blocked=blocked)
         offense = offenses[0] if offenses else rng.choice(PREDICATE)
     elif factors["offense"] == "lookalike":
@@ -634,7 +635,7 @@ def plan_case(
             city=stated.city,
         )
         # A partial resolution repeats the primary's identifiers, so its identity always equals
-        # the primary's and it can never create an escalation the primary doesn't (LN-1).
+        # the primary's and it can never create an escalation the primary doesn't.
         if resolution == "partial" or rng.random() < 0.5:
             if stated.age is not None:
                 res_stated.age = age_on(subject.dob, res_date)
@@ -667,7 +668,7 @@ def plan_case(
         )
 
     # --- distractor: same name, different person (always a conflicting identifier)
-    # r6 traps: (1) the stranger's article may be a LATER dismissal of the stranger's own matter
+    # Traps: (1) the stranger's article may be a LATER dismissal of the stranger's own matter
     # (a different matter, so SOP 2(c) does not clear the customer's article); (2) the stranger
     # may state an age consistent with the customer's, so only the country tells them apart.
     if factors["distractor"] == "same_name_other_person":
@@ -745,7 +746,7 @@ def plan_case(
 
     truth = label_case(review, customer, [d.facts() for d in drafts])
 
-    # --- generator constraints and factor cross-checks (fail loudly: FM-1)
+    # --- generator constraints and factor cross-checks (fail loudly on a labeler/generator bug)
     by_kind = {d.kind: d for d in drafts}
     ident = {a.evidence_id: a for a in truth.articles}
     if "distractor" in by_kind and ident[by_kind["distractor"].evidence_id].identity != "NO_MATCH":
@@ -769,7 +770,7 @@ def plan_case(
 
     def printed_relation(printed: str) -> str:
         rel = name_relation(name, printed)
-        return "variant" if rel == "exact" and printed != name else rel  # diacritics (NV-3)
+        return "variant" if rel == "exact" and printed != name else rel  # diacritics
 
     best = max((printed_relation(d.name) for d in drafts), key=lambda r: rank[r])
     lo, hi = {"exact": (92, 100), "variant": (78, 94), "reordered": (80, 95), "partial": (60, 82)}[
@@ -805,7 +806,7 @@ def plan_case(
 
 
 def template_prose(plan: CasePlan) -> dict[str, tuple[str, str]]:
-    """Template headline/body per evidence id, from a per-article RNG stream (NFR-3)."""
+    """Template headline/body per evidence id, from a per-article RNG stream (reproducible)."""
     out = {}
     for d in plan.drafts:
         rng = random.Random(f"{plan.seed}:{plan.index}:{d.evidence_id}")

@@ -621,7 +621,7 @@ def render(r: dict, figures: set[str]) -> str:
 
 
 def suspension_disclosure(r: dict) -> str | None:
-    """r8 D-17: one factual paragraph, shared by the report and the data card."""
+    """Grading-suspension disclosure: one factual paragraph shared by the report and data card."""
     d = r.get("design", {})
     sus = d.get("grading_suspension")
     if not sus:

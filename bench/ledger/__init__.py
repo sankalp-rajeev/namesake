@@ -1,4 +1,4 @@
-"""The cost ledger (NFR-1, FM-5): every paid call is reserved before and recorded after.
+"""The cost ledger, a hard spending cap: every paid call is reserved before and recorded after.
 
 - A call is refused (``BudgetExceeded``) if spent + in-flight reservations + this call's
   worst-case cost would pass the bucket cap. Worst case = estimated input tokens plus the

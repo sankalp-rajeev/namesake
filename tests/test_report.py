@@ -1,4 +1,4 @@
-"""Minimal S-1 report: known-answer metrics, byte-identical reruns, D-9 rule."""
+"""Report: known-answer metrics, byte-identical reruns, difficulty-calibration rule."""
 
 import json
 import math
@@ -93,7 +93,7 @@ def test_report_numbers_and_determinism(tmp_path):
     assert "100.0% (1/1)" in a and "0.0% (0/1)" in a  # recall, clear rate
     assert (
         "| google | S-3 contestant m (900 calls) | $18.00 | $27.00 |" in a
-    )  # mean $0.02, max $0.03; 3 runs x 300 (D-15)
+    )  # mean $0.02, max $0.03; 3 runs x 300 cases
 
 
 def test_missing_rows_count_as_wrong_and_flag_incomplete(tmp_path):
@@ -154,7 +154,7 @@ def test_projection_options_known_answer(tmp_path):
         ["gemini_flash", "gemini_pro", "deepseek_flash"],
     )
     # per call: flash 0.0165, pro 0.044, flash batch 0.00825, pro batch 0.022
-    # (a) 900*0.0165 + 900*0.044 + 900*0.044 = 14.85 + 39.6 + 39.6 (3 runs x 300, D-15)
+    # (a) 900*0.0165 + 900*0.044 + 900*0.044 = 14.85 + 39.6 + 39.6 (3 runs x 300 cases)
     assert "| (a) as specified: S-3 standard; grader gemini_pro | $14.85 | $39.60 | $39.60 |" in a
     assert "| (b) gemini_flash as primary grader | $14.85 | $39.60 | $14.85 |" in a
     assert "| (c) Vertex Batch pricing for S-3; grader gemini_pro | $7.43 | $19.80 | $39.60 |" in a

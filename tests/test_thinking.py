@@ -1,6 +1,7 @@
-"""Optional per-model `thinking` setting (probe-cheap). Without it, behaviour is unchanged:
-nothing is sent, rows record "default", committed rows resume, and every request body is
-byte-identical to the golden payloads recorded from the code before the setting existed."""
+"""Optional per-model `thinking` setting (added for the cheaper-setup probe). Without it,
+behaviour is unchanged: nothing is sent, rows record "default", committed rows resume, and
+every request body is byte-identical to the golden payloads recorded from the code before
+the setting existed."""
 
 import asyncio
 import hashlib
@@ -33,7 +34,8 @@ def test_default_payloads_are_byte_identical_to_pre_probe_goldens(key, temperatu
 
 
 def test_committed_contestant_rows_still_resume_with_no_new_calls(tmp_path):
-    """results/s2_calibration2 (prompt p3, thinking "default") resumes: 180 skipped, 0 calls."""
+    """archive/results/s2_calibration2 (prompt p3, thinking "default") resumes: 180 skipped,
+    0 calls."""
     src = ROOT / "archive/results/s2_calibration2"
     out = tmp_path / "res"
     shutil.copytree(src, out)
@@ -159,8 +161,8 @@ def test_rows_record_the_setting_and_resume_refuses_a_different_one(tmp_path):
 
 
 def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp_path):
-    """S-3 keeps refusing a model with no measurements; a probe run can opt into budgeting
-    each call at its worst case. Fake transport, $0."""
+    """The full run keeps refusing a model with no measurements; a probe run can opt into
+    budgeting each call at its worst case. Fake transport, $0."""
     from dataclasses import replace
 
     from bench.client.providers import FakeProvider
@@ -204,8 +206,9 @@ def test_unmeasured_probe_models_are_refused_unless_worst_case_is_opted_into(tmp
 
 
 def test_preflight_prices_the_nothink_contestant_from_the_probe_measurements(tmp_path):
-    """r7: all four contestants are measured on the V-14 cases (three in s2_calibration2,
-    deepseek_flash_nothink in results/probe), so S-3's preflight needs no worst-case flag."""
+    """All four contestants are measured on the 60 calibration cases (three in
+    archive/results/s2_calibration2, deepseek_flash_nothink in archive/results/probe), so the
+    full run's preflight needs no worst-case flag."""
     from bench.client.providers import FakeProvider
     from bench.gen.build import generate
 

@@ -1,4 +1,4 @@
-"""The runner (PRD §5.3 flow 2, FR-2, FR-7): one result row per (case, model, run).
+"""The runner: one result row per (case, model, run).
 
 Rows are appended to ``<out_dir>/<model_key>.jsonl``. Keys already present
 (case_id + model_key + run_idx + prompt_version) are skipped, so rerunning the same
@@ -24,11 +24,11 @@ from bench.run.preflight import preflight
 from bench.run.prompt import PROMPT_VERSION, build_prompt
 from bench.schema import RESPONSE_SCHEMA, validate_case
 
-THINKING_SETTING = "default"  # no thinking config sent (A-5; §5.5 r5 value `default`)
+THINKING_SETTING = "default"  # no thinking config sent; the provider default applies
 
 
 def thinking_setting(spec) -> str:
-    """What a result row records as `thinking`: the setting sent, or "default" (§5.5)."""
+    """What a result row records as `thinking`: the setting sent, or "default"."""
     return spec.thinking if spec.thinking is not None else THINKING_SETTING
 
 
@@ -57,10 +57,10 @@ def repair_tail(path: Path) -> bool:
 
 
 def archive_error_rows(path: Path, prompt_version: str) -> int:
-    """Move rows whose provider call failed (`error` set, after FR-6's retries) at
+    """Move rows whose provider call failed (`error` set, after the client's retries) at
     ``prompt_version`` out of ``path`` into ``<model>.errors.jsonl`` (appended, kept as
-    evidence), so the next resume re-plans exactly those keys. Parse failures (FR-8) are model
-    answers and stay. The ledger rows of the failed attempts are untouched. Returns the count."""
+    evidence), so the next resume re-plans exactly those keys. Parse failures are model answers
+    and stay. The ledger rows of the failed attempts are untouched. Returns the count."""
     rows = load_rows(path)
     failed = [r for r in rows if r.get("error") and r["prompt_version"] == prompt_version]
     if not failed:
@@ -108,7 +108,7 @@ class RunSummary:
     parse_failures: int = 0
     cost_usd: float = 0.0
     budget_exceeded: str | None = None
-    halted: str | None = None  # FM-11: the first suspension / permission-denied response
+    halted: str | None = None  # the first suspension / permission-denied response
     by_model: dict[str, int] = field(default_factory=dict)
 
 
@@ -260,7 +260,7 @@ async def run_all(
                 stop.set()
                 return
             except ProviderHalted as exc:
-                # FM-11: no row for this key (it stays undone); every other worker stops too.
+                # Suspended: no row for this key (it stays undone); every other worker stops too.
                 if summary.halted is None:
                     summary.halted = str(exc)
                     log(
@@ -275,7 +275,7 @@ async def run_all(
                 "run_idx": run_idx,
                 "prompt_version": PROMPT_VERSION,
                 "temperature": temperature,
-                # Generation settings, recorded per row (A-5, owner decision 2026-12-14).
+                # Generation settings, recorded per row (decided 2026-12-14).
                 "max_output_tokens": max_output_tokens(client.models[mk]),
                 "thinking": thinking_setting(client.models[mk]),
                 "finish_reason": comp.finish_reason,

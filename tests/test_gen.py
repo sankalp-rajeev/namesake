@@ -1,5 +1,5 @@
-"""Generator: determinism (NFR-3), schema validity, generator constraints (§5.5), truth = labeler,
-and template prose that prints exactly the labeled facts (FM-3)."""
+"""Generator: same-seed determinism, schema validity, generator constraints, truth = labeler,
+and template prose that prints exactly the labeled facts (no identifier dropped or added)."""
 
 import hashlib
 import json
@@ -34,7 +34,8 @@ def test_different_seed_differs():
 
 
 def test_archived_first_run_cases_are_a_frozen_record():
-    """S-1's 30 cases were built by gen-0.1.0 (pre-r5) and are kept unchanged as evidence."""
+    """The first run's 30 cases (gen-0.1.0, before the factor levels were hardened) are kept
+    unchanged as evidence."""
     from bench.config import ROOT
 
     rows = [
@@ -159,7 +160,7 @@ def test_resolution_article_is_same_person_same_matter_and_later(monkeypatch):
         clearing = [f for f in facts if f.event in ("acquittal", "dismissal", "charges_dropped")]
         for c in clearing:
             reports = [f for f in facts if f.matter_id == c.matter_id and f is not c]
-            if c.matter_id == "M2":  # r6 trap: the stranger's own matter, never reported here
+            if c.matter_id == "M2":  # trap: the stranger's own matter, never reported here
                 assert reports == []
                 continue
             assert len(reports) == 1
@@ -173,11 +174,12 @@ def test_resolution_article_is_same_person_same_matter_and_later(monkeypatch):
     assert checked > 20
 
 
-# ---------------------------------------------------------------- r5 factor levels (D-12)
+# ---------------------------------------------------------------- hardened factor levels
 
 
 def test_boundary_articles_are_within_14_days_of_the_six_year_line(built):
-    """r6 D-9 adjustment: tighter than the 60-day level definition, still inside it."""
+    """After calibration, boundary dates were tightened to 14 days: tighter than the 60-day
+    level definition, still inside it."""
     from datetime import date
 
     from bench.gen.label import years_before
@@ -279,7 +281,7 @@ def test_sdn_manifest_matches_the_committed_keys():
 
 
 def test_two_sided_levels_are_not_decision_proxies(built):
-    """No visible level that can go either way should give the decision away (S-2 design)."""
+    """No visible level that can go either way should give the decision away."""
     from collections import defaultdict
 
     by = defaultdict(lambda: [0, 0])
@@ -293,7 +295,7 @@ def test_two_sided_levels_are_not_decision_proxies(built):
         assert 0.30 <= e / n <= 0.70, (kv, n, e)
 
 
-# ---------------------------------------------------------------- r6 D-9 adjustment
+# ---------------------------------------------------------------- one-time calibration adjustment
 
 
 def _primary(b):

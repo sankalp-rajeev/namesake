@@ -1,4 +1,6 @@
-"""OFAC SDN name-collision check (PRD D-3, FM-9, V-2; §5.7: S-2 is blocked until it's cached).
+"""OFAC SDN name-collision check, so no fictional name matches a sanctioned individual.
+
+Case generation fails until the name-key file below has been derived from the cached lists.
 
 The raw lists (sdn.csv, alt.csv) are downloaded once to data/cache/ofac/ (git-ignored). A
 derived file of normalised, order-insensitive name keys for every SDN *individual* (primary

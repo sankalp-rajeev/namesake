@@ -1,4 +1,4 @@
-"""Hand-check selection (V-4 support): 60 cases, every level covered, deterministic."""
+"""Hand-check selection for the manual label check: 60 cases, every level covered, deterministic."""
 
 from bench.gen import handcheck
 from bench.gen.build import generate
@@ -26,7 +26,7 @@ def test_sheet_and_view(tmp_path):
 
 
 def test_handcheck_cli_accepts_a_relative_path(tmp_path, monkeypatch):
-    """`bench gen --handcheck data/cases/x.jsonl` from the repo root (S-2 ROG run)."""
+    """`bench gen --handcheck data/cases/x.jsonl` run from the repo root."""
     import json
 
     from bench import cli

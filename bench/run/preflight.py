@@ -1,4 +1,7 @@
-"""Price outstanding calls from hardened V-14 cases, falling back to S-1 (D-13)."""
+"""Check that the outstanding calls fit the remaining budget caps before a paid run.
+
+Calls are priced from token counts measured on the hardened calibration cases, falling back to
+the first end-to-end run on template cases."""
 
 from collections import defaultdict
 from collections.abc import Callable
@@ -9,8 +12,9 @@ from bench.config import ROOT, ModelSpec
 from bench.ledger import BudgetExceeded, Ledger, cost_usd, max_output_tokens
 
 S1_RESULTS = ROOT / "archive/results/s1"
-S2_RESULTS = ROOT / "archive/results/s2_calibration2"  # V-14 attempt 2: gen-0.3.0 cases, prompt p3
-# The cheaper-setup probe ran deepseek_flash_nothink (r7 D-16) on the same 60 cases at the same
+# Second calibration attempt: gen-0.3.0 cases, prompt p3.
+S2_RESULTS = ROOT / "archive/results/s2_calibration2"
+# The cheaper-setup probe ran deepseek_flash_nothink (thinking off) on the same 60 cases at the same
 # prompt, so its rows are measurements of the same kind; a model is priced from its own file.
 PROBE_RESULTS = ROOT / "archive/results/probe"
 
@@ -43,9 +47,10 @@ def preflight(
 ) -> None:
     """Use measured means plus the excess cost of the largest simultaneous holds.
 
-    A model with no measurement rows is refused (S-3 safety), unless ``worst_case_unmeasured``
-    is set (probe runs, explicit CLI opt-in): then every one of its calls is budgeted at its
-    worst case (estimated input plus max_output_tokens at list price)."""
+    A model with no measurement rows is refused (a safety check for the full run), unless
+    ``worst_case_unmeasured`` is set (probe runs, explicit CLI opt-in): then every one of its
+    calls is budgeted at its worst case (estimated input plus max_output_tokens at list
+    price)."""
     projected = defaultdict(float)
     extra = defaultdict(list)
     # Select once for the whole run. Never mask partial calibration data by

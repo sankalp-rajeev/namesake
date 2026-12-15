@@ -1,7 +1,8 @@
 """Place and nationality words the prose validator forbids unless the fact list states them.
 
 A country, nationality or well-known city in an article is an identifier under SOP step 1,
-so prose (template or LLM) may only contain the ones the labeler saw (FM-3, FR-9).
+so prose (template or LLM) may only contain the ones the labeler saw; otherwise the text
+could add an identifier the label never considered.
 """
 
 from __future__ import annotations

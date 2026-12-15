@@ -1,14 +1,14 @@
-"""Statistics for the FR-4 report (D-6): case-clustered bootstrap, Cohen's kappa, quantiles.
+"""Statistics for the results report: case-clustered bootstrap, Cohen's kappa, quantiles.
 
 Every bootstrap here resamples *clusters* (cases), never individual calls, because the
-runs of one case are not independent (D-6, F-2).
+runs of one case are not independent.
 
-Reproducibility (V-10): a resample is stored as a count matrix ``W`` (resamples x
-clusters, int64) built from a fixed seed. Every statistic is a ratio of integer sums,
-``(W @ num) / (W @ den)``, with integer numerators and denominators. Integer matrix
-products in numpy don't go through BLAS and are exact, so the bootstrap distribution is
-bit-identical on any CPU. The only floating-point steps are one division per resample and
-the percentile, both deterministic.
+Reproducibility (the report must be byte-identical on every rerun): a resample is stored
+as a count matrix ``W`` (resamples x clusters, int64) built from a fixed seed. Every
+statistic is a ratio of integer sums, ``(W @ num) / (W @ den)``, with integer numerators
+and denominators. Integer matrix products in numpy don't go through BLAS and are exact,
+so the bootstrap distribution is bit-identical on any CPU. The only floating-point steps
+are one division per resample and the percentile, both deterministic.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-RESAMPLES = 10_000  # FR-4, D-6
-SEED = 20261214  # fixed; the dataset seed (FR-1) reused so there is one project seed
+RESAMPLES = 10_000  # bootstrap resamples of cases for every CI
+SEED = 20261214  # fixed; the dataset generator seed reused so there is one project seed
 CI_LEVEL = 0.95
 MIN_VALID_SHARE = 0.95  # a CI needs >= 95% of resamples to have a defined value
 
@@ -116,7 +116,7 @@ def ratio(W: np.ndarray | None, num, den) -> Est:
 
 
 def mean_of_case_rates(W: np.ndarray | None, hits, runs, mask=None) -> Est:
-    """Mean over cases of (hits_c / runs_c), the FR-4 accuracy definition.
+    """Mean over cases of (hits_c / runs_c), the report's accuracy definition.
 
     Scales every case to a common denominator L = lcm(runs_c) so the per-case rate
     becomes an exact integer (hits_c * L / runs_c) and the mean is a ratio of integer sums.

@@ -1,4 +1,4 @@
-"""Reproducible decision-stratified sample and blind review files (D-7, V-8)."""
+"""Reproducible decision-stratified sample and blind review files for human note labels."""
 
 import csv
 import html
@@ -9,7 +9,7 @@ from pathlib import Path
 from bench.grade.rubric import CRITERIA
 from bench.run.prompt import public_view, sop_text
 
-# FR-3 (r7, D-16): four contestants, 20 human-labelled run-0 notes each (80 in all).
+# Four contestants, 20 human-labelled run-0 notes each (80 in all).
 CONTESTANTS = ("gemini_flash", "gemini_pro", "deepseek_flash", "deepseek_flash_nothink")
 SHEET = "notes_human_80.csv"
 SEED = 20261214

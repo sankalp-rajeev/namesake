@@ -1,4 +1,4 @@
-"""V-6. Kill a separate offline runner at 50%, then resume from its actual files."""
+"""Kill a separate offline runner at 50%, then resume from its actual files."""
 
 import asyncio
 import itertools
@@ -13,8 +13,8 @@ from bench.ledger import Ledger
 from bench.run.prompt import PROMPT_VERSION
 from bench.run.runner import load_rows, result_key, run_all
 
-# PRD r7 V-6: the fake-mode proof stays at 4,500 keys (3 contestants x 5 runs x 300 cases);
-# the real S-3 run is 3,600 (4 contestants x 3 runs).
+# The fake-mode proof stays at 4,500 keys (3 contestants x 5 runs x 300 cases);
+# the real full run is 3,600 (4 contestants x 3 runs).
 PROOF_MODELS = ("gemini_flash", "gemini_pro", "deepseek_flash")
 
 

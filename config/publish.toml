@@ -1,12 +1,12 @@
-# `bench publish` (PRD FR-5, §11 rollout). Paths are relative to the repo root.
-# The default is a dry run that builds publish/hf/ locally. Pushing needs --push and
-# HF_TOKEN in the environment, and only the owner pushes (PRD §7.1 human gate).
+# `bench publish`: the Hugging Face dataset (case sample, SOP, data card). Paths are relative
+# to the repo root. The default is a dry run that builds publish/hf/ locally. Pushing needs
+# --push and HF_TOKEN in the environment, and is done by hand by the maintainer.
 
 [dataset]
-repo_id = "srajeev7638/namesake-v1"  # PRD r5 §10
-revision_tag = "v1"  # PRD §10: the HF dataset revision is tagged v1
-license = "cc-by-4.0"  # OD-2
-sample_size = 100  # FR-5
+repo_id = "srajeev7638/namesake-v1"  # Hugging Face dataset repo
+revision_tag = "v1"  # the HF dataset revision is tagged v1
+license = "cc-by-4.0"  # data license (the code is MIT)
+sample_size = 100  # stratified sample of 100 cases
 seed = 20261214
 # Strata: truth decision x this factor (the identity judgement the benchmark is named for).
 stratify_factor = "identity_condition"
@@ -14,7 +14,7 @@ stratify_factor = "identity_condition"
 [inputs]
 results = "report/results.json"  # the sample is drawn from the case file this was built on
 sop = "data/sop_v1.md"
-handcheck = "labels/cases_handcheck_60.csv"  # V-4: case_id, decision_truth, agree, comment
+handcheck = "labels/cases_handcheck_60.csv"  # columns: case_id, decision_truth, agree, comment
 handcheck_size = 60
 writeup = "docs/writeup.md"
 writeup_numbers = "report/writeup_numbers.md"
@@ -25,10 +25,10 @@ results_md = "report/results.md"
 # value or exactly as written (e.g. "70B"). Results themselves must come from
 # report/writeup_numbers.md or report/results.md. Dates such as "April 2026" are not checked.
 extra_numbers = [
-  "60",   # V-4: the owner hand-checked 60 cases (labels/cases_handcheck_60.csv)
-  "662",  # S-2 paraphrase review (D-14): 662 of 750 label-changing rewrites passed the validator
-  "750",  # S-2 paraphrase review (D-14): 750 red-team rewrites
-  "43%",  # S-2 paraphrase review (D-14): the validator rejected 43% of honest rewrites
+  "60",   # 60 cases were hand-checked by a person (labels/cases_handcheck_60.csv)
+  "662",  # paraphrase review: 662 of 750 label-changing rewrites passed the validator
+  "750",  # paraphrase review: 750 red-team rewrites
+  "43%",  # paraphrase review: the validator rejected 43% of honest rewrites
   "$0.57",  # report $0.5729, rounded to cents (deepseek_flash_nothink cost per 1,000 alerts)
 ]
 

@@ -1,4 +1,4 @@
-"""S-5 report: known metric values, pending sections, the kappa rule, and V-10."""
+"""Report: known metric values, pending sections, the kappa rule, and byte-identical reruns."""
 
 import json
 import shutil
@@ -314,8 +314,8 @@ def test_missing_note_counts_as_fail_in_grader_note_quality(tmp_path):
 
 
 def test_missing_note_outside_the_graded_sample_is_ungraded_not_fail(tmp_path):
-    """r8 D-17 grades a sample: an unparsed run-0 note the grader never had in scope must not
-    be counted as a FAIL (it would bias the PASS rate down)."""
+    """The grader scores only a sample: an unparsed run-0 note the grader never had in
+    scope must not be counted as a FAIL (it would bias the PASS rate down)."""
     cfg = _kappa_world(tmp_path, grader_agrees=True)
     path = tmp_path / "results/gemini_flash.jsonl"
     rows = [json.loads(x) for x in path.read_text().splitlines()]
@@ -332,7 +332,7 @@ def test_missing_note_outside_the_graded_sample_is_ungraded_not_fail(tmp_path):
     assert nq["notes_missing"] == 0 and nq["ungraded"] >= 1
 
 
-# ------------------------------------------------------------------ V-10
+# ------------------------------------------------------------------ byte-identical reruns
 
 
 def test_report_is_byte_identical_on_rerun(tmp_path):
@@ -420,7 +420,7 @@ dir = "{tmp_path}/out"
     assert "stale" in capsys.readouterr().err
 
 
-# ------------------------------------------------------------------ r8 disclosure, FR-4 label
+# ------------------------------------------------ suspension disclosure, thinking-comparison label
 
 
 def test_suspension_disclosure_and_thinking_comparison_label(tmp_path):

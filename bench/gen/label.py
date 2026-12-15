@@ -1,9 +1,9 @@
-"""The SOP v1 labeler (PRD §5.5 as revised in r5, FR-1, D-1): a pure function from facts to truth.
+"""The SOP v1 labeler: a pure function from facts to truth; labels never come from a model.
 
 No model, no I/O, no randomness. Every branch of SOP v1 has a unit test in
-tests/test_label.py (V-1). Changing behaviour here changes published truth (FM-1).
+tests/test_label.py. Changing behaviour here changes published truth.
 
-r5 adds: reordered names; age from a DOB or comparison by birth year; the person's role
+The SOP also covers: reordered names; age from a DOB or comparison by birth year; the person's role
 (only the accused can be risk-relevant); lookalike offences (civil fraud claims and regulatory
 actions for other breaches, which are not predicate offences); partial resolutions, which do
 not remove relevance.
@@ -42,7 +42,7 @@ NON_PREDICATE_OFFENSES = frozenset(
         "traffic",
         "civil_dispute",
         "workplace_safety",
-        # "Lookalike" categories (r5): predicate-sounding wording, but a civil claim or a
+        # "Lookalike" categories: predicate-sounding wording, but a civil claim or a
         # regulatory action for another breach, so not a predicate offence under SOP 2(a).
         "civil_fraud_claim",
         "consumer_protection",
@@ -80,8 +80,8 @@ class ArticleFacts:
     birth_year: int | None = None
     nationality: str | None = None
     residence_country: str | None = None
-    role: str = "accused"  # the named person's role in the reported action (r5)
-    resolves_all: bool = True  # clearing articles only: False = resolves some charges (r5)
+    role: str = "accused"  # the named person's role in the reported action
+    resolves_all: bool = True  # clearing articles only: False = resolves some charges
     remaining_offense: str | None = None  # partial resolution: the charge that stays open
 
 
@@ -101,7 +101,7 @@ class Truth:
     rationale: str
 
     def to_json(self) -> dict:
-        """The §5.5 `truth` object."""
+        """The `truth` object as stored in each case."""
         return {
             "articles": [
                 {
@@ -222,7 +222,7 @@ def risk_of(
 ) -> tuple[bool, str]:
     """SOP step 2: relevant only if (a), (b) and (c) all hold."""
     # (a) A partial resolution also reports that a predicate charge against the person remains
-    # open, so read literally it reports that they were charged (r5 interpretation, PROGRESS.md).
+    # open, so read literally it reports that they were charged.
     reported = f"{art.event} for {art.offense}"
     if art.event in CLEARING_EVENTS and not art.resolves_all:
         if art.remaining_offense not in PREDICATE_OFFENSES:

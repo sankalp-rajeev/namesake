@@ -1,4 +1,4 @@
-"""The Hugging Face data card (README.md with YAML metadata), FR-5.
+"""The Hugging Face data card (README.md with YAML metadata).
 
 Every number in the card comes from report/results.json (through the same ``fmt``
 functions as results.md) or is counted from the published sample itself.
@@ -13,7 +13,7 @@ from bench.analysis.inputs import FACTOR_LEVELS
 from bench.analysis.metrics import near_threshold
 from bench.analysis.render import suspension_disclosure
 
-# FR-5: the limits section must name these five.
+# The card's limits section must name these five.
 LIMITS = (
     (
         "Synthetic",

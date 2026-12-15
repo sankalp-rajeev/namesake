@@ -1,13 +1,15 @@
-# Contestants and graders (PRD §5.5 Config, OD-1). Prices are USD per 1M tokens; output
-# prices include thinking tokens. A model with a null price is refused by the ledger (NFR-1).
+# Contestants and graders: model IDs, prices and budget buckets. Prices are USD per 1M
+# tokens; output prices include thinking tokens. A model with a null price is refused by the
+# ledger.
 #
-# Approved by the owner on 2026-12-14 for S-1 (IDs, prices, thinking at provider default,
-# deepseek-flash alias accepted). PRD r5 (D-13): max_output_tokens 16,384 per call.
+# Approved on 2026-12-14 for the first 30-case run (IDs, prices, thinking at provider default,
+# deepseek-flash alias accepted). max_output_tokens is 16,384 per call.
 # max_output_tokens: sent on every request and used by the ledger as the worst case for each
 # reservation, so a cap can't be passed. Gemini auto-continuation is disabled in the client.
-# Thinking: provider default (not sent) unless a model sets `thinking` (PRD r7 §5.5, D-16);
-# the setting sent, or "default", is recorded on each result row (V-15).
-# batch_price_*: Vertex Batch rates, used only for the S-1 projection of option (c).
+# Thinking: provider default (not sent) unless a model sets `thinking`;
+# the setting sent, or "default", is recorded on each result row.
+# batch_price_*: Vertex Batch rates, used only for the batch option in the cost projection
+# after the first 30-case run.
 models:
   gemini_flash:
     provider: vertex
@@ -55,7 +57,7 @@ models:
   deepseek_flash_nothink:
     provider: deepseek
     model_id: deepseek-flash
-    # PRD r7 D-16: the same model as deepseek_flash with thinking disabled, a controlled
+    # The same model as deepseek_flash with thinking disabled, a controlled
     # cost-versus-accuracy comparison. Request body {"thinking": {"type": "disabled"}}, sent
     # through the OpenAI SDK's extra_body: "If set to `disabled`, then use non-thinking model."
     #   https://api-docs.deepseek.com/api/create-chat-completion (`thinking`) and
@@ -63,7 +65,8 @@ models:
     # Same floating alias, served version and fingerprint recorded per row as for deepseek_flash.
     # Price: same per-token rates in both modes (peak, cache miss):
     #   https://api-docs.deepseek.com/quick_start/pricing, checked 2026-12-14.
-    # Probe record: archive/config/models_probe.yaml and archive/results/probe/ (56/60 on the V-14 cases).
+    # Probe record: archive/config/models_probe.yaml and archive/results/probe/
+    #   (56/60 on the 60 calibration cases).
     price_in: 0.30
     price_out: 1.20
     bucket: deepseek

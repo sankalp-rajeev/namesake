@@ -1,8 +1,9 @@
 """Write archive/results/probe/SUMMARY.md for the cheaper-setup probe (branch probe-cheap).
 
-Not part of the benchmark report. Reads only committed files: the 60 V-14 attempt-2 cases,
-archive/results/probe/*.jsonl, archive/results/s2_calibration2/*.jsonl (the benchmark contestants on the same
-cases, for comparison) and the ledger. Deterministic: rerun gives byte-identical output.
+Not part of the benchmark report. Reads only committed files: the 60 cases of the second
+calibration attempt, archive/results/probe/*.jsonl, archive/results/s2_calibration2/*.jsonl
+(the benchmark contestants on the same cases, for comparison) and the ledger. Deterministic:
+rerun gives byte-identical output.
 
     uv run python archive/scripts/probe_summary.py
 """
@@ -123,8 +124,9 @@ def article_misses(by_case: dict, cases: dict) -> tuple[list[tuple], int]:
 def ledger_cost(keys: tuple[str, ...]) -> dict[str, tuple[int, float, int]]:
     out: dict[str, list] = {k: [0, 0.0, 0] for k in keys}
     for row in load(LEDGER):
-        # Prompt p3 rows on FCB-* refs exist only for V-14 attempt 2 and this probe, so this
-        # isolates the 60-case run per model (S-1 and attempt 1 used p1 / p2).
+        # Prompt p3 rows on FCB-* refs exist only for calibration attempt 2 and this probe, so
+        # this isolates the 60-case run per model (the first 30-case run and calibration
+        # attempt 1 used p1 / p2).
         ref = row.get("ref") or ""
         if (
             row["model_key"] in out

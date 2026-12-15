@@ -1,4 +1,4 @@
-"""V-1: one test per SOP v1 branch and boundary, plus worked examples W-1..W-3 (PRD §9.3)."""
+"""Labeler: one test per SOP v1 branch and boundary, plus the three worked examples."""
 
 from dataclasses import replace
 from datetime import date
@@ -44,7 +44,7 @@ def relevant(a: ArticleFacts, others: list[ArticleFacts] | None = None) -> bool:
     return risk_of(a, [a, *(others or [])], REVIEW)[0]
 
 
-# ---------------------------------------------------------------- worked examples (V-1)
+# ---------------------------------------------------------------- worked examples
 
 
 def test_worked_example_1_escalate():
@@ -327,7 +327,7 @@ def test_labeler_is_deterministic_and_does_not_mutate():
     assert arts == snapshot
 
 
-# ---------------------------------------------------------------- review follow-ups (S-1 verify)
+# --------------------------------------------------------- review follow-ups (first end-to-end run)
 
 
 def test_dob_two_years_apart_is_no_match():
@@ -379,7 +379,7 @@ def test_clear_key_evidence_names_the_clearing_article_only_when_it_clears():
     assert label_case(REVIEW, CUST, [traffic, dropped]).key_evidence == ("E1", "E2")
 
 
-# ---------------------------------------------------------------- r5 branches (V-1, PRD §9.3)
+# ---------------------------------------------------------------- harder-case branches
 
 
 def test_reordered_name_is_the_same_name():
@@ -479,7 +479,7 @@ def test_six_year_boundary_window(published, expected):
     assert relevant(art(published_date=published, age=None, dob=date(1974, 3, 11))) is expected
 
 
-# ---------------------------------------------------------------- S-2 review follow-ups
+# ------------------------------------------------------------- hardened-generator review follow-ups
 
 
 def test_partial_resolution_article_reporting_an_open_predicate_charge_is_relevant():
@@ -541,7 +541,7 @@ def test_partial_acquittal_and_conflicting_multiple_identifiers_are_out_of_contr
         label_case(REVIEW, CUST, [art(age=50, dob=date(1974, 3, 11))])
 
 
-# ------------------------------------------------- rationale wording (V-4 follow-up, text only)
+# ---------------------------------------------- rationale wording (hand-check follow-up, text only)
 
 
 def test_partial_resolution_rationale_names_the_resolved_and_the_open_charge():

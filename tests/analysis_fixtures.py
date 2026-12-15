@@ -1,7 +1,7 @@
-"""Fixture files for the S-5 analysis tests, built from the PRD §5.5 contracts.
+"""Fixture files for the analysis tests, built from the data-file contracts.
 
 Nothing here reads real data or touches the network. Every case, result row, grade row,
-label sheet and ledger row has the §5.5 field set, so a contract drift shows up as a test
+label sheet and ledger row has the contract's field set, so a contract drift shows up as a test
 failure here first.
 """
 
@@ -24,7 +24,7 @@ def make_case(
     articles: list[tuple[str, bool]] | None = None,
     **factors: str,
 ) -> dict:
-    """One §5.5 case line. ``articles`` = [(identity, risk_relevant), ...]."""
+    """One case-file line. ``articles`` = [(identity, risk_relevant), ...]."""
     articles = articles or [("MATCH" if decision == "ESCALATE" else "NO_MATCH", True)]
     f = {k: v[0] for k, v in FACTOR_LEVELS.items()}
     f.update(factors)
@@ -89,7 +89,7 @@ def make_result(
     prompt_version: str = "p1",
     finish_reason: str | None = "STOP",
 ) -> dict:
-    """One §5.5 result row. ``decision=None`` means no parsed response."""
+    """One result row. ``decision=None`` means no parsed response."""
     if decision is None or error or parse_error:
         parsed = None
     else:
@@ -123,7 +123,7 @@ def make_result(
         "parsed": parsed,
         "parse_error": parse_error,
         "error": error,
-        # r5 run-setting fields
+        # per-row run settings
         "max_output_tokens": 16384,
         "thinking": "provider_default",
         "finish_reason": finish_reason,
@@ -144,7 +144,7 @@ def make_grade(
         "rubric_version": "r1",
         "criteria": {c: ok for c in CRITERIA},
         "overall": overall,
-        "temperature_applied": 0,  # r5 grade-row field
+        "temperature_applied": 0,  # temperature the provider actually applied
         "cost_usd": 0.0005,
         "error": error,
     }

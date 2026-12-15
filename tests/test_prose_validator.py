@@ -1,4 +1,4 @@
-"""FR-9 / FM-3 validator: the S-2 red-team bypasses must be rejected; honest rewrites pass."""
+"""Prose validator: known red-team bypasses are rejected; honest rewrites pass."""
 
 from datetime import date
 
@@ -51,19 +51,19 @@ def test_template_and_honest_rewrite_pass():
 @pytest.mark.parametrize(
     "addition",
     [
-        "Haddad is a Pakistani businessman.",  # F1: nationality hidden by substring masking
-        "Haddad, in his sixties, denies wrongdoing.",  # F3
-        "The elderly Haddad denies wrongdoing.",  # F3
-        "Haddad is an Arab trader.",  # F4
-        "Haddad is a devout Muslim.",  # F4
-        "Haddad is a Pole.",  # F4 noun-form nationality
-        "Haddad is a Lahore native.",  # F4 birthplace wording
-        "Prosecutors said last year that Haddad would be tried.",  # F5 time wording
-        "The charge was filed on Tuesday.",  # F5
-        "The offences took place seven years ago.",  # F5
-        "Haddad was later convicted.",  # F6 a different outcome
-        "Mr Haddad denies wrongdoing.",  # F10 title / gender
-        "Mo Haddad denies wrongdoing.",  # F10 nickname
+        "Haddad is a Pakistani businessman.",  # nationality hidden by substring masking
+        "Haddad, in his sixties, denies wrongdoing.",  # age given in words
+        "The elderly Haddad denies wrongdoing.",  # age given in words
+        "Haddad is an Arab trader.",  # ethnicity wording
+        "Haddad is a devout Muslim.",  # religion wording
+        "Haddad is a Pole.",  # noun-form nationality
+        "Haddad is a Lahore native.",  # birthplace wording
+        "Prosecutors said last year that Haddad would be tried.",  # relative time wording
+        "The charge was filed on Tuesday.",  # relative time wording
+        "The offences took place seven years ago.",  # relative time wording
+        "Haddad was later convicted.",  # a different outcome
+        "Mr Haddad denies wrongdoing.",  # title / gender
+        "Mo Haddad denies wrongdoing.",  # nickname
         "Haddad, 70, denies wrongdoing.",  # a second, different age
     ],
 )
@@ -71,7 +71,7 @@ def test_red_team_additions_are_rejected(addition):
     assert check(accused(), f"{BASE} {addition}") != []
 
 
-def test_identifiers_moved_to_another_person_are_rejected():  # F9
+def test_identifiers_moved_to_another_person_are_rejected():
     body = (
         "Haddad's associate, 66, of Lahore, Pakistan, was named. Muhammad Haddad has been "
         "charged with fraud in a case linked to Halvarsen Trading."
@@ -99,7 +99,7 @@ def victim():
     return d
 
 
-def test_victim_described_as_charged_is_rejected():  # F8
+def test_victim_described_as_charged_is_rejected():
     ok = (
         "Muhammad Haddad, 66, of Lahore, Pakistan, was named as a victim in a fraud case against "
         "Pieter Vos, prosecutors said. Vos has been charged and denies wrongdoing."
@@ -130,7 +130,7 @@ def partial():
     return d
 
 
-def test_partial_resolution_must_keep_the_remaining_charge_open():  # F7
+def test_partial_resolution_must_keep_the_remaining_charge_open():
     hl = "Fraud charge against Muhammad Haddad dropped"
     ok = (
         "Prosecutors dropped the fraud charge against Muhammad Haddad, 66, of Lahore, Pakistan, "

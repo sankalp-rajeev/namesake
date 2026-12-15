@@ -1,7 +1,8 @@
 # Cheaper-setup probe (branch probe-cheap). NOT part of the benchmark: used only via
-# `bench run --models-config config/models_probe.yaml`. Same conventions as config/models.yaml:
-# prices are USD per 1M tokens, output prices include thinking tokens, a null price is refused
-# by the ledger (NFR-1), and max_output_tokens is the worst case each reservation holds.
+# `bench run --models-config archive/config/models_probe.yaml`. Same conventions as
+# config/models.yaml: prices are USD per 1M tokens, output prices include thinking tokens, a
+# null price is refused by the ledger, and max_output_tokens is the worst case each
+# reservation holds.
 # `thinking` (optional): sent to the provider and recorded on every result row; absent means
 # provider default (nothing sent, rows record "default").
 models:
@@ -37,7 +38,7 @@ models:
     # Price: Vertex Standard PayGo, global endpoint: $0.25 input / $1.50 output (including
     # thinking) per 1M tokens; non-global endpoints are $0.275 / $1.65.
     # Source: https://cloud.google.com/vertex-ai/generative-ai/pricing, checked 2026-12-14,
-    #   Standard, Global (confirmed by the owner). Same rates on the Gemini API pricing page
+    #   Standard, Global (confirmed by hand). Same rates on the Gemini API pricing page
     #   https://ai.google.dev/gemini-api/docs/pricing (gemini-3.5-flash-lite: $0.30 / $2.50).
     # Endpoint: global, like the other Vertex models (VertexProvider uses GOOGLE_CLOUD_LOCATION,
     #   "global" in .env and by default).

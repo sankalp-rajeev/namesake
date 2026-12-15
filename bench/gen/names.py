@@ -1,8 +1,8 @@
-"""Name normalisation and the name-relation test used by SOP step 1 (PRD §5.5, r5).
+"""Name normalisation and the name-relation test used by SOP step 1.
 
 Spelling and transliteration variants, and the same name in a different order (surname
-first), count as the same name; "surname plus first initial only" is a partial name. Variant knowledge is an explicit, closed table so the
-labeler stays a pure, auditable function.
+first), count as the same name; "surname plus first initial only" is a partial name. Variant
+knowledge is an explicit, closed table so the labeler stays a pure, auditable function.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def name_relation(customer_name: str, article_name: str) -> NameRelation:
 
     if same(art, cust):
         return "variant"
-    # r5: "the same name in a different order (surname first)" counts as the same name.
+    # SOP: "the same name in a different order (surname first)" counts as the same name.
     if len(cust) >= 2 and same(art, [cust[-1], *cust[:-1]]):
         return "reordered"
     # Partial: surname plus first initial only, in either order ("T. Wrenley", "Wrenley, T.").

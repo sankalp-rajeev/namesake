@@ -1,4 +1,4 @@
-"""Client: fake mode, FR-6 retries/backoff/timeout, FR-8 parsing, ledger accounting."""
+"""Client: fake mode, retries/backoff/timeout, strict JSON parsing, ledger accounting."""
 
 import asyncio
 
@@ -100,7 +100,7 @@ def test_garbage_output_is_a_parse_error_not_an_error(tmp_path):
         ('{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x"}', True),
         (
             '```json\n{"articles": [], "decision": "CLEAR", "cited_evidence": [], "case_note": "x"}\n```',
-            False,  # strict JSON: a markdown fence is a parse error (FR-8)
+            False,  # strict JSON: a markdown fence is a parse error
         ),
         ('{"articles": [], "decision": "MAYBE", "cited_evidence": [], "case_note": "x"}', False),
         ('{"articles": [], "decision": "CLEAR", "cited_evidence": []}', False),

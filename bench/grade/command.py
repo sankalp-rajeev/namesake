@@ -73,7 +73,7 @@ def cmd_grade(args: argparse.Namespace) -> int:
         models = load_models()
         grader = load_grader_key(args.grader_config)
         if not fake and models[grader].provider == "vertex":
-            # FM-11 / D-17: Google suspended the project; no Gemini calls of any kind.
+            # Google suspended the project during grading; no Gemini calls of any kind.
             print(
                 f"refusing: {grader} is a Gemini model; no Gemini calls (FM-11, D-17)",
                 file=sys.stderr,

@@ -1,4 +1,4 @@
-"""The client: the only code that calls a provider SDK (PRD §5.5 Client, FR-6, NFR-1).
+"""The client: the only code that calls a provider SDK, with retries and a budget ledger.
 
 ``await client.complete(model_key, system, user, response_schema, temperature=None,
 purpose=...)`` reserves budget, calls the provider with retries (4 retries, exponential
@@ -52,12 +52,12 @@ class Completion:
 
 
 class ProviderHalted(Exception):
-    """Raised for the call that hit a suspension and for every call after it (FM-11, V-16):
+    """Raised for the call that hit a provider suspension and for every call after it:
     no budget is reserved and nothing is sent once the client has halted."""
 
 
 def parse_response(text: str, schema: dict) -> tuple[dict | None, str | None]:
-    """Strict JSON + schema check (FR-8, §5.5 'strict JSON'). Surrounding whitespace is the
+    """Strict JSON + schema check; a failure counts as a parse error. Surrounding whitespace is the
     only thing tolerated; a markdown fence or any prose is a parse error."""
     body = text.strip()
     if not body:
@@ -106,7 +106,7 @@ class Client:
             }
         self.models = models
         self._providers: dict[str, Provider] = dict(providers or {})
-        # FM-11: set once, by the first suspension / permission-denied response. From then on
+        # Set once, by the first suspension / permission-denied response. From then on
         # complete() refuses every call, for every model and provider, before reserving budget.
         self.halted: str | None = None
 
@@ -164,7 +164,7 @@ class Client:
                 raise
             except TimeoutError:
                 last_error = f"timeout after {self.timeout_s:g}s"
-                # The provider may still bill; charge the worst case we reserved (FM-5).
+                # The provider may still bill; charge the worst case we reserved.
                 total_cost += self.ledger.record(
                     res, 0, 0, purpose=purpose, ref=ref, error=last_error, charge_reservation=True
                 )
@@ -199,7 +199,7 @@ class Client:
                 break
             except BaseException:
                 # Cancelled (Ctrl-C, sibling failure) while a request was in flight: the provider
-                # has probably billed it, so charge the reservation before re-raising (FM-5).
+                # has probably billed it, so charge the reservation before re-raising.
                 self.ledger.record(
                     res,
                     0,
