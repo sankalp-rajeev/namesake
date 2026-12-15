@@ -413,3 +413,32 @@ def test_r5_grader_default_and_fake_output_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(command, "ROOT", tmp_path)
     assert cli.main(["grade", "--grades-dir", str(tmp_path / "grades")]) == 2
     assert not (tmp_path / "grades").exists()
+
+
+def test_grading_runs_concurrently_within_the_limit_and_writes_each_note_once(tmp_path):
+    paths = inputs(tmp_path)
+    _, _, grades, _ = paths
+
+    class Slow(Spy):
+        def __init__(self):
+            super().__init__()
+            self.active = self.peak = 0
+
+        async def complete(self, *args, **kwargs):
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            await asyncio.sleep(0.001)
+            try:
+                return await super().complete(*args, **kwargs)
+            finally:
+                self.active -= 1
+
+    spy = Slow()
+    asyncio.run(grade_all(spy, *paths, concurrency=8))
+    assert spy.peak == 8
+    assert spy.calls == {PRIMARY: 120, "deepseek_flash": 80}
+    for path in grades.glob("*.jsonl"):
+        keys = list(map(key, rows(path)))
+        assert len(keys) == len(set(keys))
+    with pytest.raises(ValueError, match="concurrency"):
+        asyncio.run(grade_all(Spy(), *paths, concurrency=0))
