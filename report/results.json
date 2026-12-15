@@ -66,10 +66,10 @@
     "grades": {
       "gemini_flash": {
         "path": "grades/gemini_flash.jsonl",
-        "status": "missing",
-        "detail": "file not found",
-        "sha256": null,
-        "records": 0,
+        "status": "ok",
+        "detail": "",
+        "sha256": "e885fd24771245166dd119aea65fdbb5266ebbc64ea2eb509e7a1a8a56c9a8f0",
+        "records": 775,
         "skipped": 0
       },
       "deepseek_flash": {
@@ -93,8 +93,8 @@
       "path": "ledger/razer-wsl.jsonl",
       "status": "ok",
       "detail": "",
-      "sha256": "ca9828f46bccbff760ef7fe79dfe68f6ae341d95c626cd606bed8c427ee2bc26",
-      "records": 1355,
+      "sha256": "6d5ab3e8b3070af430d26f74ad6eae74620ab8d75652940d13e72b933b247d51",
+      "records": 6006,
       "skipped": 0
     }
   },
@@ -1169,34 +1169,35 @@
     "buckets": {
       "deepseek": {
         "cap_usd": 5.0,
-        "spent_usd": 0.912584,
-        "share_of_cap": 0.182517,
+        "spent_usd": 2.840534,
+        "share_of_cap": 0.568107,
         "within_cap": true,
-        "calls": 982,
+        "calls": 2782,
         "estimated_rows": 0,
         "by_purpose": {
-          "contestant": 0.260517,
+          "contestant": 2.188467,
           "prose": 0.652067
         },
         "by_model": {
-          "deepseek_flash": 0.87675,
-          "deepseek_flash_nothink": 0.035833
+          "deepseek_flash": 2.289131,
+          "deepseek_flash_nothink": 0.551403
         }
       },
       "google": {
         "cap_usd": 55.0,
-        "spent_usd": 3.72671,
-        "share_of_cap": 0.067758,
+        "spent_usd": 31.540394,
+        "share_of_cap": 0.573462,
         "within_cap": true,
-        "calls": 373,
-        "estimated_rows": 0,
+        "calls": 3224,
+        "estimated_rows": 9,
         "by_purpose": {
-          "contestant": 3.72671
+          "contestant": 24.611283,
+          "grader": 6.929111
         },
         "by_model": {
-          "gemini_flash": 1.925323,
+          "gemini_flash": 19.150488,
           "gemini_flash_lite": 0.039222,
-          "gemini_pro": 1.762164
+          "gemini_pro": 12.350684
         }
       }
     }
