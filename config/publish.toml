@@ -38,3 +38,10 @@ dir = "publish/hf"
 [links]
 repo = "https://github.com/sankalp-rajeev/namesake"
 kybench = "https://labs.taktile.com/benchmarks/kybench"
+writeup = "https://github.com/sankalp-rajeev/namesake/blob/main/docs/writeup.md"
+
+[model_notes]
+# Shown next to a served model ID in the card's Models list. The deepseek-flash alias served
+# this release during the runs (https://api-docs.deepseek.com/quick_start/pricing, checked
+# 2026-12-14).
+"deepseek-flash" = "DeepSeek V4.1-Flash-1214"

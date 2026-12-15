@@ -273,7 +273,8 @@ def test_card_kappa_just_below_threshold_never_prints_as_the_threshold(world):
 
     _with(rp, m)
     card = _card(world)
-    assert "κ 0.597 (0.41–0.78) (below the project's 0.6 threshold" in card
+    assert "κ 0.597 (0.41–0.78), raw agreement" in card
+    assert "(below the project's 0.6 threshold" in card
 
 
 def test_card_explains_every_zero_width_cell_per_model(world):
@@ -809,3 +810,107 @@ def test_check_writeup_on_undecodable_file_is_a_clean_error(world, monkeypatch, 
     (root / "docs/writeup.md").write_bytes(b"\xff\xfe bad")
     assert cli.main(["publish", "--check-writeup"]) == 2
     assert "cannot read the write-up" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ card: models, comparisons
+
+
+def _card_results():
+    """A minimal report results dict with the fields the card's newer sections read."""
+    ci = {"est": 0.9, "lo": 0.85, "hi": 0.95, "n": 300}
+
+    def model(version, thinking, cost):
+        return {
+            "status": "ok",
+            "accuracy": ci,
+            "escalation_recall": ci,
+            "clear_rate": ci,
+            "cost_per_1k_alerts_usd": {"est": cost},
+            "data_checks": {"model_versions": {version: 900}, "thinking_settings": {thinking: 900}},
+        }
+
+    return {
+        "design": {
+            "contestants": ["big", "small", "small_nothink"],
+            "grader": "small",
+            "kappa_threshold": 0.6,
+            "runs": 3,
+            "bootstrap": {"ci_level": 0.95, "resamples": 10000},
+            "thinking_comparison": ["small", "small_nothink"],
+        },
+        "dataset": {"cases": 300},
+        "models": {
+            "big": model("big-1", "default", 11.4357),
+            "small": model("small-1", "default", 1.5731),
+            "small_nothink": model("small-1", "disabled", 0.5729),
+        },
+        "pairwise": {
+            "status": "ok",
+            "pairs": [
+                {
+                    "a": "small",
+                    "b": "small_nothink",
+                    "difference": {"est": 0.054444, "lo": 0.027778, "hi": 0.082222, "n": 300},
+                },
+            ],
+        },
+        "grader_agreement": {
+            "status": "ok",
+            "grader_verdict": "reliable",
+            "grader_reliable": True,
+            "graders": {
+                "small": {
+                    "kappa": {"est": 0.82, "lo": 0.47, "hi": 1.0},
+                    "pairs": 80,
+                    "raw_agreement": 0.975,
+                }
+            },
+        },
+        "note_quality": {
+            "status": "ok",
+            "source": "grader",
+            "grader": "small",
+            "models": {
+                m: {"pass_rate": {"est": v, "lo": v - 0.05, "hi": min(1.0, v + 0.03), "n": 100}}
+                for m, v in (("big", 0.98), ("small", 0.96), ("small_nothink", 0.74))
+            },
+        },
+    }
+
+
+def test_card_models_comparison_pass_rates_cents_and_grader_family():
+    from bench.publish.card import (
+        _grader_family_limit,
+        _models_section,
+        _results_section,
+    )
+
+    r = _card_results()
+    models = _models_section(r, {"small-1": "Small v1 release"})
+    assert "- `big`: `big-1`" in models
+    assert "- `small`: `small-1` (Small v1 release)" in models
+    assert (
+        "- `small_nothink`: the same model as small (`small-1`), with thinking disabled" in models
+    )
+    assert "except small_nothink." in models
+    res = _results_section(r)
+    assert "| $0.57 |" in res and "| $11.44 |" in res and "$0.5729" not in res
+    assert "**Thinking comparison** (small − small_nothink" in res
+    assert "+5.4 pp, 95% CI +2.8 to +8.2." in res
+    assert "on 80 notes is Cohen's κ" in res and "raw agreement 97.5%" in res
+    assert "PASS rates on the 300-note graded sample" in res
+    assert "small_nothink 74.0%" in res
+    family = _grader_family_limit(r)
+    assert family and "small, is the same model family as two of the setups" in family
+
+
+def test_card_links_the_writeup_when_configured():
+    from bench.publish.card import render_card
+
+    r = _card_results()
+    cfg = {"sample_size": 100, "seed": 1, "stratify_factor": "x", "license": "cc-by-4.0"}
+    links = {"repo": "https://r.example", "kybench": "https://k.example"}
+    without = render_card(r, [], 300, cfg, links)
+    with_link = render_card(r, [], 300, cfg, {**links, "writeup": "https://w.example/w.md"})
+    assert "write-up" not in without.split("## Task")[0]
+    assert "A plain-English write-up of the results: https://w.example/w.md." in with_link
