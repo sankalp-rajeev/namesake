@@ -11,7 +11,7 @@ dependencies = [
     "jsonschema>=4.20",
     "matplotlib>=3.11.2",
     "numpy>=2.4.6",
-    "openai>=1.50",
+    "openai>=3.73.0",
     "pyyaml>=6",
 ]
 
