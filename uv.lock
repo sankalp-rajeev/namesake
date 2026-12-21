@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.11.*"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -555,7 +555,7 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.20" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.4.6" },
-    { name = "openai", specifier = ">=1.50" },
+    { name = "openai", specifier = ">=3.73.0" },
     { name = "pyyaml", specifier = ">=6" },
 ]
 
@@ -603,7 +603,7 @@ wheels = [
 
 [[package]]
 name = "openai"
-version = "3.69.0"
+version = "3.73.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -613,9 +613,9 @@ dependencies = [
     { name = "sniffio" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ac/4d/fc113e10e293a8cbf1f4a7b087aa5113b6d8c5079893822ad88003049bf0/openai-3.69.0.tar.gz", hash = "sha256:98f919b77cb07b08ebe97b14dd15085689227c7551770eeff3193db3ebeb6101", size = 2565860, upload-time = "2026-12-14T15:31:59.937Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ba/88/3138c2db3953c0cc5aed8f0a06102221aae2d63f03a99774f87a0caee8ae/openai-3.73.0.tar.gz", hash = "sha256:3ac176dc3035b6e89221285916e27443fb0418ea8f3576eb662dc46886024da6", size = 2681907, upload-time = "2026-12-18T03:38:44.157Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/cb/05eb75de120609847368545e6dc8082ed6811b417f31e786e84516203692/openai-3.69.0-py3-none-any.whl", hash = "sha256:df0a36baee20ffaa417e203c636229ff2d20680d9d2ca3d94652d028fc952589", size = 2689158, upload-time = "2026-12-14T15:31:57.747Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/0d/ec5ab29d5ad93c863c8b3f29b0e1935accb322667725d5de80ea2eb174f6/openai-3.73.0-py3-none-any.whl", hash = "sha256:5c9aa0ee3dc8c98c69ffd296dd40b9b69dea4473f4443d741829b9b84d71410e", size = 2739150, upload-time = "2026-12-18T03:38:41.702Z" },
 ]
 
 [[package]]
